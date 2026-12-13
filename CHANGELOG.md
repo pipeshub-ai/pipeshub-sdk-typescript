@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- **Conversations with a knowledge filter can be read again.** A conversation started with `filters` (for example `{ kb: [id] }`) is stored with node ids only. `AppliedFilterNode` required `name`, `nodeType` and `connector`, so creating, getting or listing such a conversation threw `ResponseValidationError`. Those three fields are now optional.
+
 ## 1.7.0
 
 Compatible with PipesHub [v0.9.1](https://github.com/pipeshub-ai/pipeshub-ai/releases/tag/v0.9.1). This version is generated from the PipesHub v0.9.1 API spec. The changes for all three SDKs are also in the [PipesHub changelog](https://github.com/pipeshub-ai/pipeshub-ai/blob/main/changelog/0.9.0.md#sdks--170-typescript-python-go).

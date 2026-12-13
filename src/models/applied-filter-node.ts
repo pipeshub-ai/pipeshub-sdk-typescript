@@ -12,7 +12,9 @@ import { SDKValidationError } from "./errors/sdk-validation-error.js";
  * A single filter node selected by the user (used for display/persistence of active
  *
  * @remarks
- * filters). The gateway refuses a node that lacks any of the four fields.
+ * filters). Only `id` is required: a scope stored from a request's `filters` ids holds
+ * the id alone, and such a node is accepted back on a later request. The web app sends
+ * the display fields too.
  */
 export type AppliedFilterNode = {
   /**
@@ -22,15 +24,15 @@ export type AppliedFilterNode = {
   /**
    * Display name of the filter node
    */
-  name: string;
+  name?: string | undefined;
   /**
    * Type of the node (e.g. app, recordGroup, folder, record)
    */
-  nodeType: string;
+  nodeType?: string | undefined;
   /**
    * Connector identifier associated with this node
    */
-  connector: string;
+  connector?: string | undefined;
   /**
    * File extension of a record node, for its icon
    */
@@ -51,9 +53,9 @@ export const AppliedFilterNode$inboundSchema: z.ZodMiniType<
   unknown
 > = z.object({
   id: types.string(),
-  name: types.string(),
-  nodeType: types.string(),
-  connector: types.string(),
+  name: types.optional(types.string()),
+  nodeType: types.optional(types.string()),
+  connector: types.optional(types.string()),
   extension: types.optional(types.string()),
   mimeType: types.optional(types.string()),
   mentioned: types.optional(types.boolean()),
@@ -61,9 +63,9 @@ export const AppliedFilterNode$inboundSchema: z.ZodMiniType<
 /** @internal */
 export type AppliedFilterNode$Outbound = {
   id: string;
-  name: string;
-  nodeType: string;
-  connector: string;
+  name?: string | undefined;
+  nodeType?: string | undefined;
+  connector?: string | undefined;
   extension?: string | undefined;
   mimeType?: string | undefined;
   mentioned?: boolean | undefined;
@@ -75,9 +77,9 @@ export const AppliedFilterNode$outboundSchema: z.ZodMiniType<
   AppliedFilterNode
 > = z.object({
   id: z.string(),
-  name: z.string(),
-  nodeType: z.string(),
-  connector: z.string(),
+  name: z.optional(z.string()),
+  nodeType: z.optional(z.string()),
+  connector: z.optional(z.string()),
   extension: z.optional(z.string()),
   mimeType: z.optional(z.string()),
   mentioned: z.optional(z.boolean()),

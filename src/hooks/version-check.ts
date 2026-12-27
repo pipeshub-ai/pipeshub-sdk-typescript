@@ -8,7 +8,7 @@ import { HTTPClient } from "../lib/http.js";
 import { BeforeRequestContext, BeforeRequestHook } from "./types.js";
 
 /** The PipesHub release this SDK version is built for. Bump it with each SDK release. */
-export const SUPPORTED_PIPESHUB_VERSION = "1.0.0";
+export const SUPPORTED_PIPESHUB_VERSION = "2.0.0";
 
 const API_PREFIX = "/api/v1";
 const HEALTH_TIMEOUT_MS = 2000;

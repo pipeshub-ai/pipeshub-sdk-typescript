@@ -24,8 +24,8 @@ afterEach(() => {
 });
 
 test.each([
-  { status: "healthy", build: { version: "1.0.0", commitId: "abc" } },
-  { status: "healthy", build: { version: "1.0.7", commitId: "abc" } },
+  { status: "healthy", build: { version: "2.0.0", commitId: "abc" } },
+  { status: "healthy", build: { version: "2.0.7", commitId: "abc" } },
   { status: "healthy", build: { version: null, commitId: null } },
   { status: "healthy", build: { version: "dev", commitId: null } },
   { not: "pipeshub" },
@@ -35,10 +35,10 @@ test.each([
 });
 
 test("warns on another minor release", () => {
-  const health = { status: "healthy", build: { version: "1.1.0", commitId: "abc" } };
+  const health = { status: "healthy", build: { version: "2.1.0", commitId: "abc" } };
   expect(mismatchWarning("2.0.0", INSTANCE, health)).toBe(
-    "@pipeshub-ai/sdk 2.0.0 is built for PipesHub 1.0.0, but https://pipeshub.example "
-      + "runs PipesHub 1.1.0. Some calls may not work as expected.",
+    "@pipeshub-ai/sdk 2.0.0 is built for PipesHub 2.0.0, but https://pipeshub.example "
+      + "runs PipesHub 2.1.0. Some calls may not work as expected.",
   );
 });
 

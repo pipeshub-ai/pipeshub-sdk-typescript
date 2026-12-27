@@ -13,7 +13,7 @@ Built for PipesHub [v2.0.0](https://github.com/pipeshub-ai/pipeshub-ai/releases/
 - **Uploads:** `knowledgeBase.getUploadReadiness` says whether an upload would be accepted before you send any file.
 - **Connectors:** `connectorInstances.getConnectorDeletionStatus` reports how far a connector's removal has got.
 - **Personal access tokens:** `personalAccessTokens.updatePersonalAccessTokenKnowledgeLimit` changes what one of your own tokens can see.
-- **Paging:** `connector.navigateKnowledgeGraph` and `knowledgeBase.listTrash` accept a `cursor`, which pages past the limit on page numbers.
+- **Paging:** `connector.navigateKnowledgeGraph` accepts a `cursor`, which pages past the limit on page numbers.
 
 ### Fixes
 
@@ -28,6 +28,25 @@ A chat or agent call made with an app's own `client_credentials` token now gets 
 #### Personal access tokens always expire
 
 `personalAccessTokens.createPersonalAccessToken` no longer accepts `"never"` for `expiryDays`. Use `7`, `30`, `90` or `365`. Tokens you already have keep their expiry.
+
+#### Connector credentials need a signed-in session
+
+These calls now answer `403` to a personal access token or an OAuth access token. Use the PipesHub app, or the access token you get by signing in with `userAccount.authenticate`.
+
+- `oAuthConfiguration.createOAuthConfig`, `oAuthConfiguration.updateOAuthConfig` and `oAuthConfiguration.deleteOAuthConfig`
+- `connectorConfiguration.updateConnectorAuthConfig`
+- `connectorInstances.createConnectorInstance` and `connectorConfiguration.updateConnectorConfig`, when they carry credentials. Sync and filter settings still work with a token.
+- `connectorRegistry.testConnectorConnection`, when it carries credentials. To test the saved ones with a token, send `connectorId` and an empty `auth`.
+
+The password calls in `userAccount` and the changes in `organizationAuthConfig` need a signed-in session too.
+
+#### Deleting from a collection is permanent
+
+A collection has no trash any more, even if your server had it turned on in Labs. Keep your own copy of anything you may need again.
+
+- `knowledgeBase.deleteRecord` and `knowledgeBase.deleteFolder` delete for good. `deleteRecord` no longer returns `softDeleted` and `batchId`.
+- `knowledgeBase.listTrash` and `knowledgeBase.restoreRecord` always answer `403`.
+- `knowledgeBase.restoreRecords` answers `200`, with `code: 403` for every id.
 
 #### Some errors have another status
 
@@ -45,7 +64,6 @@ A chat or agent call made with an app's own `client_credentials` token now gets 
 #### Some fields can be empty, and some are gone
 
 - The name, type and connector of a source in a message's `appliedFilters`, and the record name in a citation's metadata, can be missing. Check them before you use them.
-- `knowledgeBase.deleteRecord` no longer returns `softDeleted` and `batchId`.
 - `openIDConnect.oauthUserInfo` no longer returns `picture`.
 
 #### Some arguments are stricter

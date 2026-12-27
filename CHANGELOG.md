@@ -35,8 +35,12 @@ These calls now answer `403` to a personal access token or an OAuth access token
 
 - `oAuthConfiguration.createOAuthConfig`, `oAuthConfiguration.updateOAuthConfig` and `oAuthConfiguration.deleteOAuthConfig`
 - `connectorConfiguration.updateConnectorAuthConfig`
-- `connectorInstances.createConnectorInstance` and `connectorConfiguration.updateConnectorConfig`, when they carry credentials. Sync and filter settings still work with a token.
-- `connectorRegistry.testConnectorConnection`, when it carries credentials. To test the saved ones with a token, send `connectorId` and an empty `auth`.
+
+Three more calls still work with a token, but accept only these fields from it. Any other field, such as `baseUrl` or `oauthConfigId`, gets a `403`:
+
+- `connectorInstances.createConnectorInstance`: `connectorType`, `instanceName`, `scope`, `authType`, and in `config` only `sync`, `filters` and an empty `auth`
+- `connectorConfiguration.updateConnectorConfig`: `sync` and `filters`
+- `connectorRegistry.testConnectorConnection`: `connectorId`, `authType` and an empty `auth`, which tests the saved credentials
 
 The password calls in `userAccount` and the changes in `organizationAuthConfig` need a signed-in session too.
 
@@ -68,6 +72,10 @@ A collection has no trash any more, even if your server had it turned on in Labs
 
 #### Some arguments are stricter
 
+- `connector.navigateKnowledgeGraph` refuses a `page` above 50 with `400`. To read further, send the `pagination.nextCursor` of the last answer as `cursor`.
+- `agents.streamAgentConversation` and `agents.createAgentConversation` refuse a `projectId` with `403`: a chat with an agent can't be in a project. Start an assistant chat in the project instead.
+- A `runId` can be used once. The same one sent again within an hour gets a `409`.
+- `includeRetrievalContext` works only for an organization admin or a service account. For anyone else it is ignored.
 - `conversations.regenerateAnswer` accepts only `agent`, `internal_search` or `web_search` as `chatMode`.
 - When you create or configure a connector with filters, `sync` and `indexing` each need `values`.
 

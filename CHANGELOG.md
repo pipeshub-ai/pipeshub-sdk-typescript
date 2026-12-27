@@ -7,7 +7,7 @@ Built for PipesHub [v2.0.0](https://github.com/pipeshub-ai/pipeshub-ai/releases/
 ### What's new
 
 - **Exact search:** `semanticSearch.grepRecords` finds an exact string or a regular expression in your records and returns the matching lines.
-- **Entity search:** `semanticSearch.searchEntities` finds people, topics, projects and other entities by name or meaning. `semanticSearch.entityNeighbors` returns an entity's records and related entities.
+- **Entity search:** `semanticSearch.searchEntities` finds people, topics, projects and other entities by name or meaning. `semanticSearch.entityNeighbors` returns an entity's records and related entities. It does not take a person or an organization (`400`).
 - **Temporary chats:** pass `temporary` when you start a streamed chat, and delete it for good with `conversations.purgeTemporaryConversation`.
 - **Filters on chat:** limit an answer to records created or modified between two dates with `createdAfter`, `createdBefore`, `modifiedAfter` and `modifiedBefore`.
 - **Uploads:** `knowledgeBase.getUploadReadiness` says whether an upload would be accepted before you send any file.

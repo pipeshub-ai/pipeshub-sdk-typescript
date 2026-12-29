@@ -34,12 +34,17 @@ import { Result } from "../types/fp.js";
  *
  * @remarks
  * Start a new conversation with the specified agent and stream the AI
- * response as Server-Sent Events (SSE). The first user message is saved
- * and forwarded to the upstream agent backend; subsequent tokens, tool
- * calls, and lifecycle events are emitted on the open SSE connection.
+ * response as Server-Sent Events (SSE). The caller's access to the agent
+ * is checked first; a refusal is a JSON error before the stream opens
+ * and saves no conversation or message.
+ * Then the first user message is saved and forwarded to the upstream
+ * agent backend; subsequent tokens, tool calls, and lifecycle events are
+ * emitted on the open SSE connection.
  *
  * AG-UI is the sole wire protocol. The request must include
- * `chatMode: quick`; see `AgentStreamSSEEvent` for the event vocabulary.
+ * `chatMode`; see `AgentStreamSSEEvent` for the event vocabulary. The
+ * server decides, in this one request, whether the durable agent harness
+ * or the agent loop answers (see `Idempotency-Key`).
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -114,6 +119,11 @@ async function $do(
   const headers = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "text/event-stream",
+    "Idempotency-Key": encodeSimple(
+      "Idempotency-Key",
+      payload["Idempotency-Key"],
+      { explode: false, charEncoding: "none" },
+    ),
   }));
 
   const securityInput = await extractSecurity(client._options.security);
@@ -191,8 +201,11 @@ async function $do(
         }),
       ),
     ),
-    M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr(
+      [400, 401, 403, 404, 409, 424],
+      errors.ErrorResponse$inboundSchema,
+    ),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

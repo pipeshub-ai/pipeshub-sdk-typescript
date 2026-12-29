@@ -37,6 +37,7 @@ import { Result } from "../types/fp.js";
  * **Overview:**
  *
  * Returns knowledge bases where the user has at least READER permission. Results include the user's role for each KB.
+ * A connected app with a knowledge limit gets only the knowledge bases its limit names whole, and the totals count only those.
  *
  * **Filtering:**
  *

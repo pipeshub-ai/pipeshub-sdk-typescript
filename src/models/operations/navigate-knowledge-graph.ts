@@ -10,9 +10,13 @@ export type NavigateKnowledgeGraphRequest = {
    */
   nodeId?: string | undefined;
   /**
-   * Page number, 1-indexed.
+   * Page number, 1-indexed. Pages past 50 are refused with `400`; use `cursor` to go further. Ignored when `cursor` is sent.
    */
   page?: number | undefined;
+  /**
+   * `pagination.next_cursor` from the previous page, copied exactly, sent with the same `nodeId` and `depth`. It chooses the page, and the filters and order are the ones the first page was listed with: `page` and the date and type filters of this request are ignored. A cursor that does not verify, was issued to another user, for another node or for other sources is refused with `400`.
+   */
+  cursor?: string | undefined;
   /**
    * Children per page. The minimum is 50 — smaller values are rejected rather than silently raised.
    */
@@ -47,6 +51,7 @@ export type NavigateKnowledgeGraphRequest = {
 export type NavigateKnowledgeGraphRequest$Outbound = {
   nodeId?: string | undefined;
   page: number;
+  cursor?: string | undefined;
   limit: number;
   depth: number;
   nodeTypes?: Array<string> | undefined;
@@ -63,6 +68,7 @@ export const NavigateKnowledgeGraphRequest$outboundSchema: z.ZodMiniType<
 > = z.object({
   nodeId: z.optional(z.string()),
   page: z._default(z.int(), 1),
+  cursor: z.optional(z.string()),
   limit: z._default(z.int(), 50),
   depth: z._default(z.int(), 1),
   nodeTypes: z.optional(z.array(z.string())),

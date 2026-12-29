@@ -25,10 +25,25 @@ import {
   AgentCreateWebSearchUnion$outboundSchema,
 } from "./agent-create-web-search-union.js";
 import {
+  AgentEngineProfile,
+  AgentEngineProfile$Outbound,
+  AgentEngineProfile$outboundSchema,
+} from "./agent-engine-profile.js";
+import {
   AgentMcpServerRef,
   AgentMcpServerRef$Outbound,
   AgentMcpServerRef$outboundSchema,
 } from "./agent-mcp-server-ref.js";
+import {
+  AgentRoleModels,
+  AgentRoleModels$Outbound,
+  AgentRoleModels$outboundSchema,
+} from "./agent-role-models.js";
+import {
+  AgentRunGates,
+  AgentRunGates$Outbound,
+  AgentRunGates$outboundSchema,
+} from "./agent-run-gates.js";
 import {
   AgentSkillAssignment,
   AgentSkillAssignment$Outbound,
@@ -168,6 +183,55 @@ export type AgentCreateRequest = {
    * profile data.
    */
   sendUserContext?: boolean | undefined;
+  /**
+   * Makes the agent run on an engine with this narrowing of the org's
+   *
+   * @remarks
+   * engine profile (absent or null: the agent's own loop). Checked on
+   * write: an invalid narrowing is refused 400 `ENGINE_PROFILE_INVALID`,
+   * one that asks for more than the org's ceiling 400
+   * `ENGINE_PROFILE_WIDENING` naming the dimension, and an unreadable
+   * ceiling 503. Every run checks it again at admission, and a run whose
+   * engine has no image the sandbox broker can find or pull is refused 409
+   * `AGENT_HARNESS_ENGINE_UNAVAILABLE`.
+   */
+  engineProfile?: AgentEngineProfile | null | undefined;
+  /**
+   * The organization cloud account (`cloud/<id>`) the agent's engine runs
+   *
+   * @remarks
+   * use; only on an agent whose `engineProfile` admits `org_cloud`
+   * (otherwise 400 `MODEL_ACCOUNT_INVALID`).
+   */
+  modelAccountId?: string | null | undefined;
+  /**
+   * The model each sub-agent role calls (MA1), by role key (`^[a-z0-9][a-z0-9_.-]{0,63}$`). A spawn is looked
+   *
+   * @remarks
+   * up under the domain agent it runs as, then its role, then `default`; a role without an entry calls its
+   * parent's model. Each entry must be a configured LLM (otherwise 400). An empty object clears them.
+   */
+  roleModels?: { [k: string]: AgentRoleModels } | undefined;
+  /**
+   * WP-31 D: the agent's own run gates ("Safety and checks" in its builder), held to every run of it and versioned
+   *
+   * @remarks
+   * with it. `planApproval` and `verify` as a turn's `TurnRunGates` take them; a dry run is a per-turn choice and
+   * is refused here (400 `GATES_DRY_RUN`), as is any other value that does not read as gates (400
+   * `GATES_INVALID`). Admission merges them with a turn's own: a gate only narrows, so a turn can add one but
+   * never drop the agent's. An agent with gates is not run on today's loop (409 `HTTP_AGENT_HARNESS_GATES_NEED_RUNTIME`). An empty
+   * object or null clears them.
+   */
+  gates?: AgentRunGates | null | undefined;
+  /**
+   * C20.18: what the agent's workspace needs before an engine run starts (the builder's Environment section):
+   *
+   * @remarks
+   * setup steps and settings, or a repository's devcontainer.json. Stored with the agent and versioned with it;
+   * `{}` or null clears it. Checked by the agents module on write: a value that does not read as an environment,
+   * a setting that looks like a secret or one PipesHub sets itself is refused 400 `ENVIRONMENT_INVALID`.
+   */
+  environment?: { [k: string]: any } | null | undefined;
 };
 
 /** @internal */
@@ -196,6 +260,11 @@ export type AgentCreateRequest$Outbound = {
   defaultReasoningEffort?: string | null | undefined;
   apiToolsetTools?: Array<string> | undefined;
   sendUserContext: boolean;
+  engineProfile?: AgentEngineProfile$Outbound | null | undefined;
+  modelAccountId?: string | null | undefined;
+  roleModels?: { [k: string]: AgentRoleModels$Outbound } | undefined;
+  gates?: AgentRunGates$Outbound | null | undefined;
+  environment?: { [k: string]: any } | null | undefined;
 };
 
 /** @internal */
@@ -223,6 +292,11 @@ export const AgentCreateRequest$outboundSchema: z.ZodMiniType<
   ),
   apiToolsetTools: z.optional(z.array(z.string())),
   sendUserContext: z._default(z.boolean(), true),
+  engineProfile: z.optional(z.nullable(AgentEngineProfile$outboundSchema)),
+  modelAccountId: z.optional(z.nullable(z.string())),
+  roleModels: z.optional(z.record(z.string(), AgentRoleModels$outboundSchema)),
+  gates: z.optional(z.nullable(AgentRunGates$outboundSchema)),
+  environment: z.optional(z.nullable(z.record(z.string(), z.any()))),
 });
 
 export function agentCreateRequestToJSON(

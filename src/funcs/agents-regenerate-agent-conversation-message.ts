@@ -43,7 +43,7 @@ import { Result } from "../types/fp.js";
  *
  * **Request body:**
  *
- * `chatMode: quick` is required. Other fields are optional and reuse
+ * `chatMode` is required. Other fields are optional and reuse
  * the original model/context when omitted. The body supports:
  * - `query` and `attachments` (an edited question and its files, as on the assistant endpoint)
  * - `filters`
@@ -70,6 +70,19 @@ import { Result } from "../types/fp.js";
  * responses before the stream starts. Valid-shape requests that fail
  * conversation lookup or regenerate rules are reported as
  * `RUN_ERROR` events after stream initialization.
+ *
+ * **Routing (one request)**
+ *
+ * The server decides whether the durable agent harness or today's
+ * loop regenerates the answer, as it does for a new message, and the
+ * answer streams on this response either way. On the durable harness
+ * the stored question is asked again, the first `conversation_created`
+ * frame carries the conversation's id and `runId`, and each frame an
+ * SSE `id`: a client whose connection drops follows the same run with
+ * `GET .../runs/{runId}/stream` and `Last-Event-ID`. The body's
+ * `runId` (or `Idempotency-Key`) names the regenerate, so sending it
+ * again streams the same run. A refusal answers its HTTP error before
+ * any SSE byte.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -155,6 +168,11 @@ async function $do(
   const headers = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "text/event-stream",
+    "Idempotency-Key": encodeSimple(
+      "Idempotency-Key",
+      payload["Idempotency-Key"],
+      { explode: false, charEncoding: "none" },
+    ),
   }));
 
   const securityInput = await extractSecurity(client._options.security);
@@ -234,8 +252,11 @@ async function $do(
         }),
       ),
     ),
-    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr(
+      [400, 401, 403, 404, 409, 422, 424],
+      errors.ErrorResponse$inboundSchema,
+    ),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

@@ -31,12 +31,14 @@ import { Result } from "../types/fp.js";
  * OAuth callback handler
  *
  * @remarks
- * Finish the OAuth sign-in: exchange the provider's <code>code</code> for tokens and store
- * them. Call it with the <code>code</code> and <code>state</code> the provider sent to the redirect URI,
- * as the connector's creator or an admin.<br><br>
- * <b>Result:</b><br>
- * Always JSON. <code>success</code> is true when the connector is signed in; otherwise
- * <code>error</code> and <code>errorMessage</code> say why. Provider tokens are never returned.
+ * Finish the OAuth sign-in: exchange the provider's `code` for tokens and store
+ * them. Call it with the `code` and `state` the provider sent to the redirect URI,
+ * as the connector's creator or an admin.
+ *
+ * **Result:**
+ *
+ * Always JSON. `success` is true when the connector is signed in; otherwise
+ * `error` and `errorMessage` say why. Provider tokens are never returned.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -47,7 +49,9 @@ export function connectorOAuthHandleOAuthCallback(
 ): APIPromise<
   Result<
     operations.HandleOAuthCallbackResponse,
+    | errors.HandleOAuthCallbackBadRequest
     | errors.ErrorResponse
+    | errors.ServiceUnavailable
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -73,7 +77,9 @@ async function $do(
   [
     Result<
       operations.HandleOAuthCallbackResponse,
+      | errors.HandleOAuthCallbackBadRequest
       | errors.ErrorResponse
+      | errors.ServiceUnavailable
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -163,7 +169,9 @@ async function $do(
 
   const [result] = await M.match<
     operations.HandleOAuthCallbackResponse,
+    | errors.HandleOAuthCallbackBadRequest
     | errors.ErrorResponse
+    | errors.ServiceUnavailable
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -174,8 +182,10 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, operations.HandleOAuthCallbackResponse$inboundSchema),
-    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(400, errors.HandleOAuthCallbackBadRequest$inboundSchema),
+    M.jsonErr([401, 403], errors.ErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr(503, errors.ServiceUnavailable$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

@@ -37,8 +37,9 @@ import { Result } from "../types/fp.js";
  * assistant reply over SSE.
  *
  * AG-UI is the sole wire protocol. The request must include
- * `chatMode: quick`; see `AgentMessageStreamSSEEvent` for the event
- * vocabulary.
+ * `chatMode`; see `AgentMessageStreamSSEEvent` for the event
+ * vocabulary. The server decides, in this one request, whether the
+ * durable agent harness or the agent loop answers.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -120,6 +121,11 @@ async function $do(
   const headers = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "text/event-stream",
+    "Idempotency-Key": encodeSimple(
+      "Idempotency-Key",
+      payload["Idempotency-Key"],
+      { explode: false, charEncoding: "none" },
+    ),
   }));
 
   const securityInput = await extractSecurity(client._options.security);
@@ -199,8 +205,11 @@ async function $do(
         }),
       ),
     ),
-    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr(
+      [400, 401, 403, 404, 409, 422, 424],
+      errors.ErrorResponse$inboundSchema,
+    ),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

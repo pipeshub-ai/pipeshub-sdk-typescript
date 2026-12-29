@@ -31,15 +31,16 @@ import { Result } from "../types/fp.js";
  * Get OAuth authorization URL
  *
  * @remarks
- * Start the OAuth sign-in for a connector instance.<br><br>
- * <b>Flow:</b><br>
- * <ol>
- * <li>Call this endpoint to get <code>authorizationUrl</code> and <code>state</code></li>
- * <li>A person opens the URL and gives consent at the provider</li>
- * <li>The provider redirects to <code>{baseUrl}/{redirectUri}</code> with <code>code</code> and <code>state</code></li>
- * <li>Pass both to <code>GET /connectors/oauth/callback</code> with a bearer token</li>
- * </ol>
- * The redirect URI is fixed when the connector is created (its <code>baseUrl</code>) and must be
+ * Start the OAuth sign-in for a connector instance.
+ *
+ * **Flow:**
+ *
+ * 1. Call this endpoint to get `authorizationUrl` and `state`
+ * 2. A person opens the URL and gives consent at the provider
+ * 3. The provider redirects to `{baseUrl}/{redirectUri}` with `code` and `state`
+ * 4. Pass both to `GET /connectors/oauth/callback` with a bearer token
+ *
+ * The redirect URI is fixed when the connector is created (its `baseUrl`) and must be
  * registered with the provider.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
@@ -184,7 +185,7 @@ async function $do(
   >(
     M.json(200, operations.GetOAuthAuthorizationUrlResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

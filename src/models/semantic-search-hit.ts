@@ -40,6 +40,13 @@ export type SemanticSearchHit = {
    * `record_summary` (whole-record semantic summary — `block_index` is `null` for these hits).
    */
   blockType?: string | null | undefined;
+  /**
+   * What a text block is within its document, when the parser recorded it: `heading`,
+   *
+   * @remarks
+   * `paragraph`, `list_item`, `quote`, `code`... Absent when it did not.
+   */
+  blockSubType?: string | undefined;
   blockIndex?: number | null | undefined;
   /**
    * For a block of source code, the symbol it holds, written `kind:Scope.name` (for example
@@ -95,6 +102,7 @@ export const SemanticSearchHit$inboundSchema: z.ZodMiniType<
     content: z.optional(z.nullable(types.string())),
     virtual_record_id: z.optional(z.nullable(types.string())),
     block_type: z.optional(z.nullable(types.string())),
+    block_sub_type: types.optional(types.string()),
     block_index: z.optional(z.nullable(types.number())),
     qualified_name: types.optional(types.string()),
     distanceFromMatch: types.optional(types.number()),
@@ -105,6 +113,7 @@ export const SemanticSearchHit$inboundSchema: z.ZodMiniType<
     return remap$(v, {
       "virtual_record_id": "virtualRecordId",
       "block_type": "blockType",
+      "block_sub_type": "blockSubType",
       "block_index": "blockIndex",
       "qualified_name": "qualifiedName",
       "block_group_index": "blockGroupIndex",

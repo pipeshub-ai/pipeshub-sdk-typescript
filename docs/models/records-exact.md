@@ -8,9 +8,6 @@
 ```typescript
 const value: models.AppliedFilterNode = {
   id: "<id>",
-  name: "<value>",
-  nodeType: "<value>",
-  connector: "<value>",
 };
 ```
 
@@ -19,7 +16,6 @@ const value: models.AppliedFilterNode = {
 ```typescript
 const value: models.RedactedSource = {
   redacted: true,
-  reason: "no_access",
 };
 ```
 

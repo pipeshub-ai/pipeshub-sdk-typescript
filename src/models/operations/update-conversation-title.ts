@@ -213,6 +213,10 @@ export type UpdateConversationTitleConversation = {
    */
   metadata?: { [k: string]: any } | undefined;
   /**
+   * The conversation's change counter; it goes up each time the conversation changes.
+   */
+  rev?: number | undefined;
+  /**
    * Unix timestamp of the last activity, stored as
    *
    * @remarks
@@ -414,6 +418,7 @@ export const UpdateConversationTitleConversation$inboundSchema: z.ZodMiniType<
       z.lazy(() => UpdateConversationTitleConversationError$inboundSchema),
     ),
     metadata: types.optional(z.record(z.string(), z.any())),
+    rev: types.optional(types.number()),
     lastActivityAt: types.number(),
     createdAt: types.date(),
     updatedAt: types.date(),

@@ -32,26 +32,40 @@ import { Result } from "../types/fp.js";
  * Create connector instance
  *
  * @remarks
- * Create a connector instance from a registry type.<br><br>
- * <b>Body:</b><br>
- * Put the auth fields the registry schema lists for <code>authType</code> in <code>config.auth</code>,
- * flat, and the connector's own sync settings in <code>config.sync</code>. A connector that needs no
- * OAuth sign-in is configured on creation.<br><br>
- * <b>OAuth:</b><br>
- * An admin may send the OAuth app's credentials in <code>config.auth</code>: the app is saved and
- * linked. Anyone may send <code>config.auth.oauthConfigId</code> to use a saved app; non-admins must.
- * Send <code>baseUrl</code>: the provider redirects to <code>{baseUrl}/{redirectUri}</code>.<br><br>
- * <b>Scope Permissions:</b><br>
- * <ul>
- * <li><code>team</code> scope requires admin privileges</li>
- * <li><code>personal</code> scope available to all users</li>
- * </ul>
- * <b>Next Steps After Creation:</b><br>
- * <ol>
- * <li>OAuth only: <code>GET /{id}/oauth/authorize</code>, then <code>GET /oauth/callback</code></li>
- * <li>Optionally set sync and filters via <code>PUT /{id}/config/filters-sync</code></li>
- * <li>Turn sync on via <code>POST /{id}/toggle</code></li>
- * </ol>
+ * Create a connector instance from a registry type.
+ *
+ * **Body:**
+ *
+ * Put the auth fields the registry schema lists for `authType` in `config.auth`,
+ * flat, and the connector's own sync settings in `config.sync`. A connector that needs no
+ * OAuth sign-in is configured on creation.
+ *
+ * **OAuth:**
+ *
+ * The OAuth app's credentials may be sent in `config.auth`: the app is saved and linked.
+ * On a team connector (admins only) it is the organization's app. On a personal connector it is the
+ * caller's own app, admins included: only they can list, link, change or sign in with it, every
+ * required OAuth field (the client secret too) must be sent, and an address field must be a public
+ * `https://` address. Otherwise send `config.auth.oauthConfigId` to use a saved
+ * app: an organization app, or on a personal connector one of the caller's own. Someone else's own
+ * app answers like one that does not exist. A non-admin must send one or the other.
+ * Send `baseUrl`: the provider redirects to `{baseUrl}/{redirectUri}`.
+ *
+ * **Scope Permissions:**
+ *
+ * - `team` scope requires admin privileges
+ * - `personal` scope available to all users
+ *
+ * **Next Steps After Creation:**
+ *
+ * 1. OAuth only: `GET /{id}/oauth/authorize`, then `GET /oauth/callback`
+ * 2. Optionally set sync and filters via `PUT /{id}/config/filters-sync`
+ * 3. Turn sync on via `POST /{id}/toggle`
+ *
+ * **Tokens:** with an OAuth access token or a personal access token, only `connectorType`,
+ * `instanceName`, `scope`, `authType` and `config.sync` / `config.filters` may be sent, and
+ * `config.auth` only when empty; any other key gets `403`. Sending credentials needs an
+ * interactive user session.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -181,8 +195,11 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, operations.CreateConnectorInstanceResponse$inboundSchema),
-    M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr(
+      [400, 401, 403, 404, 409, 424],
+      errors.ErrorResponse$inboundSchema,
+    ),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

@@ -19,9 +19,13 @@ export type OAuthConfigConfig = {
 };
 
 /**
- * A saved OAuth app for a connector type. Admins also get `config` (secrets masked when HIDE_SECRET_CONFIG is on) and, in lists, the provider endpoints.
+ * A saved OAuth app for a connector type. Admins also get `config` (secrets masked unless the server sets HIDE_SECRET_CONFIG=false) and, in lists, the provider endpoints, for the organization's apps only.
  */
 export type OAuthConfig = {
+  /**
+   * Present, and `true`, on the caller's own app, which only they can see, link and sign in with. Such an app never comes with `config`.
+   */
+  personal?: boolean | undefined;
   /**
    * OAuth app ID: the `oauthConfigId` to link a connector to
    */
@@ -93,6 +97,7 @@ export function oAuthConfigConfigFromJSON(
 export const OAuthConfig$inboundSchema: z.ZodMiniType<OAuthConfig, unknown> = z
   .pipe(
     z.object({
+      personal: types.optional(types.boolean()),
       _id: types.optional(types.string()),
       oauthInstanceName: types.optional(types.string()),
       connectorType: types.optional(types.string()),

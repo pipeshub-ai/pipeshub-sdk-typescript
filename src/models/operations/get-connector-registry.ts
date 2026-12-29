@@ -11,26 +11,24 @@ import { SDKValidationError } from "../errors/sdk-validation-error.js";
 import * as models from "../index.js";
 
 /**
- * Scope determines visibility and access control for connectors:<br>
+ * Scope determines visibility and access control for connectors:
  *
  * @remarks
- * <ul>
- * <li><code>team</code> - Available to all users in the organization (admin-only creation)</li>
- * <li><code>personal</code> - Private to the creating user only</li>
- * </ul>
+ *
+ * - `team` - Available to all users in the organization (admin-only creation)
+ * - `personal` - Private to the creating user only
  */
 export const ConnectorRegistryScope = {
   Team: "team",
   Personal: "personal",
 } as const;
 /**
- * Scope determines visibility and access control for connectors:<br>
+ * Scope determines visibility and access control for connectors:
  *
  * @remarks
- * <ul>
- * <li><code>team</code> - Available to all users in the organization (admin-only creation)</li>
- * <li><code>personal</code> - Private to the creating user only</li>
- * </ul>
+ *
+ * - `team` - Available to all users in the organization (admin-only creation)
+ * - `personal` - Private to the creating user only
  */
 export type ConnectorRegistryScope = ClosedEnum<typeof ConnectorRegistryScope>;
 
@@ -55,15 +53,15 @@ export type GetConnectorRegistryRequest = {
    */
   search?: string | undefined;
   /**
-   * Validated (must be <code>true</code> or <code>false</code>) but
+   * Validated (must be `true` or `false`) but
    *
    * @remarks
    * ignored by this endpoint: it filters nothing. The parameter exists
-   * because the query validator is shared with <code>GET /connectors</code>.
+   * because the query validator is shared with `GET /connectors`.
    */
   isAuthenticated?: boolean | undefined;
   /**
-   * Validated (must be <code>true</code> or <code>false</code>) but
+   * Validated (must be `true` or `false`) but
    *
    * @remarks
    * ignored by this endpoint: it filters nothing.

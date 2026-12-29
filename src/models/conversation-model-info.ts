@@ -55,6 +55,10 @@ export type ConversationModelInfo = {
    * Reasoning effort requested for the turn, when one was set.
    */
   reasoningEffort?: ConversationModelInfoReasoningEffort | undefined;
+  /**
+   * On an answer, a short note the AI service added about the model that answered.
+   */
+  modelNote?: string | undefined;
 };
 
 /** @internal */
@@ -76,6 +80,7 @@ export const ConversationModelInfo$inboundSchema: z.ZodMiniType<
   reasoningEffort: types.optional(
     ConversationModelInfoReasoningEffort$inboundSchema,
   ),
+  modelNote: types.optional(types.string()),
 });
 
 export function conversationModelInfoFromJSON(

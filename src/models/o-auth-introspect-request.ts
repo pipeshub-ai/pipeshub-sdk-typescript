@@ -36,15 +36,16 @@ export type OAuthIntrospectRequest = {
    */
   tokenTypeHint?: OAuthIntrospectRequestTokenTypeHint | undefined;
   /**
-   * Client ID
-   */
-  clientId: string;
-  /**
-   * Client secret. Not checked by the validator, but client authentication cannot succeed
+   * Client ID. Required here or in the `Authorization: Basic` header (missing in both - `401 invalid_client`).
    *
    * @remarks
-   * without it: when it is missing the route answers `{active: false}` even for a live token, for public and confidential clients
-   * alike. A wrong secret is `401 invalid_client`.
+   */
+  clientId?: string | undefined;
+  /**
+   * Client secret, here or in the `Authorization: Basic` header. Required for a confidential client
+   *
+   * @remarks
+   * (missing or wrong - `401 invalid_client`); a public client sends only `client_id`.
    */
   clientSecret?: string | undefined;
 };
@@ -58,7 +59,7 @@ export const OAuthIntrospectRequestTokenTypeHint$outboundSchema: z.ZodMiniEnum<
 export type OAuthIntrospectRequest$Outbound = {
   token: string;
   token_type_hint?: string | undefined;
-  client_id: string;
+  client_id?: string | undefined;
   client_secret?: string | undefined;
 };
 
@@ -72,7 +73,7 @@ export const OAuthIntrospectRequest$outboundSchema: z.ZodMiniType<
     tokenTypeHint: z.optional(
       OAuthIntrospectRequestTokenTypeHint$outboundSchema,
     ),
-    clientId: z.string(),
+    clientId: z.optional(z.string()),
     clientSecret: z.optional(z.string()),
   }),
   z.transform((v) => {

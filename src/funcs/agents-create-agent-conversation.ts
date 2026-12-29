@@ -36,6 +36,10 @@ import { Result } from "../types/fp.js";
  *
  * **How a turn runs**
  *
+ * 0. The caller's access to the agent is checked. A refusal (404, or
+ *    503 when the agent check cannot be
+ *    answered) saves no conversation or message and sends no
+ *    `X-Conversation-Id`.
  * 1. The user's message is saved (in its own short transaction on a
  *    replica set).
  * 2. The AI backend runs the same agent-loop pipeline as the `/stream`
@@ -48,9 +52,20 @@ import { Result } from "../types/fp.js";
  * Every failure after step 1 is persisted: the conversation ends with
  * status `Failed`, a `failReason`, and an `error` message, and the
  * response carries `X-Conversation-Id` so the caller can fetch it.
- * A 4xx from the AI backend (for example no model configured) keeps
- * its status and user-facing message; other failures return 500 with
- * a generic message.
+ * A run that ends on an error answer (the model provider failed
+ * partway, or the run's spending limit stopped it) is saved exactly as
+ * the streaming route saves it, and is answered with that error's
+ * status, not a success: 400, 403 (no access
+ * to the selected model), 409 (a tool action needs an admin to
+ * reconcile it), 413, 422, 424, 429, 502 or 504. A 4xx carries the
+ * answer's words; a 5xx carries a generic message unless the words
+ * are on PipesHub's reader-safety allowlist (messages written for the
+ * reader), and the answer's words stay in the saved conversation.
+ * Any other 4xx from the AI backend (for example no model
+ * configured) keeps its status and user-facing message; any other 5xx
+ * is a 502 (501, 503 and 504 kept) with a generic message. A successful
+ * AI-service response with no answer, or an answer that could not be
+ * saved, is a 500.
  *
  * The response arrives only when the whole answer is ready, which can
  * take minutes for agent runs. Allow a generous client and proxy
@@ -66,6 +81,7 @@ export function agentsCreateAgentConversation(
   Result<
     operations.CreateAgentConversationResponse,
     | errors.ErrorResponse
+    | errors.CreateAgentConversationTooManyRequests
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -92,6 +108,7 @@ async function $do(
     Result<
       operations.CreateAgentConversationResponse,
       | errors.ErrorResponse
+      | errors.CreateAgentConversationTooManyRequests
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -181,6 +198,7 @@ async function $do(
   const [result] = await M.match<
     operations.CreateAgentConversationResponse,
     | errors.ErrorResponse
+    | errors.CreateAgentConversationTooManyRequests
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -195,9 +213,15 @@ async function $do(
       key: "Result",
     }),
     M.jsonErr([400, 401, 403, 409], errors.ErrorResponse$inboundSchema),
-    M.jsonErr([404, 424], errors.ErrorResponse$inboundSchema, { hdrs: true }),
-    M.fail([413, 422, 429]),
-    M.jsonErr([500, 503, 504], errors.ErrorResponse$inboundSchema, {
+    M.jsonErr([404, 413, 422, 424], errors.ErrorResponse$inboundSchema, {
+      hdrs: true,
+    }),
+    M.jsonErr(
+      429,
+      errors.CreateAgentConversationTooManyRequests$inboundSchema,
+      { hdrs: true },
+    ),
+    M.jsonErr([500, 502, 503, 504], errors.ErrorResponse$inboundSchema, {
       hdrs: true,
     }),
     M.fail("4XX"),

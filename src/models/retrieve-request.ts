@@ -3,15 +3,37 @@
  */
 
 import * as z from "zod/v4-mini";
+import { ClosedEnum } from "../types/enums.js";
 import {
   Filters,
   Filters$Outbound,
   Filters$outboundSchema,
 } from "./filters.js";
 
+/**
+ * Experiment, for measuring retrieval on source code. `units` (the default, also when left out) searches every point an indexed code file has: one per function or class, plus the file's summary. `summary` searches a code file by its summary alone; the symbols inside it are not matched. Other records are searched the same either way, and what you may read does not change: the option only narrows the search. It applies to the semantic search, not to keyword (grep) or knowledge-graph results. Until the code files already indexed have been prepared for it (a one-time job the indexing service runs after an upgrade), `summary` is refused rather than answered in part: `/search` and `/retrieve` and the non-streaming chat routes answer 422 with a message, and a chat stream ends with an error frame whose `code` is `code_vector_scope_not_ready`. Search without the option meanwhile. Text points of a code file written before block types were recorded are also left out of a `summary` search. Indexing the record again does not bring them back, because a block whose content is unchanged keeps its points: they come back only if that record's points are deleted before it is indexed again, or if the deployment keeps the old copy served while a re-index writes a new one (`INDEXING_KEEP_OLD_COPY`), which writes every point afresh.
+ */
+export const RetrieveRequestCodeVectorScope = {
+  Units: "units",
+  Summary: "summary",
+} as const;
+/**
+ * Experiment, for measuring retrieval on source code. `units` (the default, also when left out) searches every point an indexed code file has: one per function or class, plus the file's summary. `summary` searches a code file by its summary alone; the symbols inside it are not matched. Other records are searched the same either way, and what you may read does not change: the option only narrows the search. It applies to the semantic search, not to keyword (grep) or knowledge-graph results. Until the code files already indexed have been prepared for it (a one-time job the indexing service runs after an upgrade), `summary` is refused rather than answered in part: `/search` and `/retrieve` and the non-streaming chat routes answer 422 with a message, and a chat stream ends with an error frame whose `code` is `code_vector_scope_not_ready`. Search without the option meanwhile. Text points of a code file written before block types were recorded are also left out of a `summary` search. Indexing the record again does not bring them back, because a block whose content is unchanged keeps its points: they come back only if that record's points are deleted before it is indexed again, or if the deployment keeps the old copy served while a re-index writes a new one (`INDEXING_KEEP_OLD_COPY`), which writes every point afresh.
+ */
+export type RetrieveRequestCodeVectorScope = ClosedEnum<
+  typeof RetrieveRequestCodeVectorScope
+>;
+
+/**
+ * A field not listed here is refused with `400 VALIDATION_ERROR` naming it
+ *
+ * @remarks
+ * (`These fields aren't accepted here: maxChunkPerRecord.`), so a misspelt
+ * option does not go unnoticed.
+ */
 export type RetrieveRequest = {
   /**
-   * What to find. This text is always searched.
+   * What to find. This text is always searched. A query of only spaces is refused as an empty one is.
    */
   query: string;
   /**
@@ -19,9 +41,13 @@ export type RetrieveRequest = {
    */
   limit?: number | undefined;
   /**
-   * What retrieval is narrowed to for a turn: whole apps, and selections below app
+   * `null`, for `filters` or for any source list in it, means not given: the request runs as
    *
    * @remarks
+   * if it were left out. On an agent turn that is the agent's own knowledge of that kind.
+   * An empty list keeps its meaning: none of that kind. A `null` `people` is refused.
+   *
+   * What retrieval is narrowed to for a turn: whole apps, and selections below app
    * level (record groups, folders, records). The keys are a union. For **org assistant**
    * chat streams, send explicit lists. For **agent** chat streams, send explicit id lists,
    * or **omit** `filters` (and `tools`) to let the service use the agent’s stored knowledge
@@ -33,9 +59,10 @@ export type RetrieveRequest = {
    * them. A selected node that does not exist or that the caller cannot read contributes
    * nothing; when nothing valid remains the turn searches nothing. `/search` answers 404
    * for that; a chat turn is not failed, its search simply finds nothing.
-   * At most 200 ids may be sent in one request, counted across all keys, and every id must
-   * be a valid UUID. A key this schema does not list is refused with 400; the message names
-   * the key and lists the allowed ones. A value of the wrong type is refused with 400 too.
+   * At most 200 ids may be sent in one request, counted across the id lists above (`people`
+   * has its own limits and does not count), and every id in the lists above must be a valid UUID.
+   * A key this schema does not list is refused with 400; the message names the key and lists
+   * the allowed ones. A value of the wrong type is refused with 400 too.
    *
    * A selection that covers more than the configured number of nodes (50,000 by default),
    * or that touches a source still being prepared for folder-level search, is refused:
@@ -44,7 +71,7 @@ export type RetrieveRequest = {
    * whose `code` is `selection_too_large` or `selection_not_ready` and whose `message`
    * says what to change. No model call is made for such a turn.
    */
-  filters?: Filters | undefined;
+  filters?: Filters | null | undefined;
   /**
    * "YYYY-MM-DD" or an ISO 8601 datetime with an offset, inclusive. When the source record was created.
    */
@@ -77,19 +104,29 @@ export type RetrieveRequest = {
    * org's model (slower). The original text is still searched.
    */
   rewriteQuery?: boolean | undefined;
+  /**
+   * Experiment, for measuring retrieval on source code. `units` (the default, also when left out) searches every point an indexed code file has: one per function or class, plus the file's summary. `summary` searches a code file by its summary alone; the symbols inside it are not matched. Other records are searched the same either way, and what you may read does not change: the option only narrows the search. It applies to the semantic search, not to keyword (grep) or knowledge-graph results. Until the code files already indexed have been prepared for it (a one-time job the indexing service runs after an upgrade), `summary` is refused rather than answered in part: `/search` and `/retrieve` and the non-streaming chat routes answer 422 with a message, and a chat stream ends with an error frame whose `code` is `code_vector_scope_not_ready`. Search without the option meanwhile. Text points of a code file written before block types were recorded are also left out of a `summary` search. Indexing the record again does not bring them back, because a block whose content is unchanged keeps its points: they come back only if that record's points are deleted before it is indexed again, or if the deployment keeps the old copy served while a re-index writes a new one (`INDEXING_KEEP_OLD_COPY`), which writes every point afresh.
+   */
+  codeVectorScope?: RetrieveRequestCodeVectorScope | undefined;
 };
+
+/** @internal */
+export const RetrieveRequestCodeVectorScope$outboundSchema: z.ZodMiniEnum<
+  typeof RetrieveRequestCodeVectorScope
+> = z.enum(RetrieveRequestCodeVectorScope);
 
 /** @internal */
 export type RetrieveRequest$Outbound = {
   query: string;
   limit: number;
-  filters?: Filters$Outbound | undefined;
+  filters?: Filters$Outbound | null | undefined;
   createdAfter?: string | undefined;
   createdBefore?: string | undefined;
   modifiedAfter?: string | undefined;
   modifiedBefore?: string | undefined;
   maxChunksPerRecord?: number | undefined;
   rewriteQuery: boolean;
+  codeVectorScope?: string | undefined;
 };
 
 /** @internal */
@@ -99,13 +136,14 @@ export const RetrieveRequest$outboundSchema: z.ZodMiniType<
 > = z.object({
   query: z.string(),
   limit: z._default(z.int(), 8),
-  filters: z.optional(Filters$outboundSchema),
+  filters: z.optional(z.nullable(Filters$outboundSchema)),
   createdAfter: z.optional(z.string()),
   createdBefore: z.optional(z.string()),
   modifiedAfter: z.optional(z.string()),
   modifiedBefore: z.optional(z.string()),
   maxChunksPerRecord: z.optional(z.int()),
   rewriteQuery: z._default(z.boolean(), false),
+  codeVectorScope: z.optional(RetrieveRequestCodeVectorScope$outboundSchema),
 });
 
 export function retrieveRequestToJSON(

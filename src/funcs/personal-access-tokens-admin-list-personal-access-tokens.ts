@@ -33,7 +33,8 @@ import { Result } from "../types/fp.js";
  *
  * @remarks
  * Lists every active personal access token across every member of the
- * org, paginated, with each token's owner attached (including owners
+ * org, and the unexpired ones that stopped working when their owner was
+ * removed (`isRevoked: true`), paginated, with each token's owner attached (including owners
  * who've since been deleted from the org — see `ownerDeleted` on
  * `AdminPatListItem`). For incident response: a departed employee or a
  * compromised laptop, where only the token's own creator could
@@ -47,6 +48,8 @@ import { Result } from "../types/fp.js";
  * `page` and `limit` are ignored. A page past the end answers `200` with an
  * empty `data` array.
  *
+ * Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
+ *
  * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
 export function personalAccessTokensAdminListPersonalAccessTokens(
@@ -56,9 +59,8 @@ export function personalAccessTokensAdminListPersonalAccessTokens(
 ): APIPromise<
   Result<
     models.AdminPatListResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -84,9 +86,8 @@ async function $do(
   [
     Result<
       models.AdminPatListResponse,
-      | errors.ApplicationJsonErrorResponse
-      | errors.OAuthClientManagementRateLimitError
       | errors.ErrorResponse
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -179,9 +180,8 @@ async function $do(
 
   const [result] = await M.match<
     models.AdminPatListResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -192,11 +192,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.AdminPatListResponse$inboundSchema),
-    M.jsonErr(
-      [400, 401, 403],
-      errors.ApplicationJsonErrorResponse$inboundSchema,
-    ),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

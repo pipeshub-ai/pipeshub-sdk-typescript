@@ -21,6 +21,13 @@ import {
  * usually include `_key`, `_id`, `_rev`, `orgId`, `recordName`, `externalRecordId`, `recordType`, `origin`,
  * `createdAtTimestamp`, and `connectorId`. Extend this schema when new stable fields appear on Record vertices.
  *
+ * Record fields respect folder visibility: `parentNodeId` (with `externalParentId`) is the last folder of the
+ * caller's trail to the record, `recordGroupId` (with `externalGroupId`) and `rootRecordGroupId` are `null` when
+ * the caller may not read that node, every one of them is present, and all are `null` when access cannot be
+ * checked. `webUrl` is the record's own page (`/record/{recordId}`), with `hideWeburl` `true`, unless the
+ * source's links name the item alone or its access is set on a whole container; the same holds in each hit's
+ * `metadata`.
+ *
  * For a connected app with a limit, a parent the limit leaves out is not named: `recordGroupId`
  * (with `externalGroupId`), `rootRecordGroupId` and `parentNodeId` (with `externalParentId`) are `null`
  * for it, and `location` keeps only the part of the trail inside the limit, or is left out.
@@ -41,6 +48,12 @@ export type SemanticSearchGraphRecord = {
   externalRevisionId?: string | null | undefined;
   externalRootGroupId?: string | null | undefined;
   recordGroupId?: string | null | undefined;
+  /**
+   * The top-most record group of the record's chain, or `null` when the caller may not read it.
+   *
+   * @remarks
+   */
+  rootRecordGroupId?: string | null | undefined;
   version?: number | null | undefined;
   connectorName?: string | null | undefined;
   mimeType?: string | null | undefined;
@@ -50,6 +63,9 @@ export type SemanticSearchGraphRecord = {
   sourceLastModifiedTimestamp?: number | null | undefined;
   isDeleted?: boolean | null | undefined;
   isArchived?: boolean | null | undefined;
+  /**
+   * True when the last indexing sent the whole document to OCR (a scanned file); pages OCR could not read are named in indexingNote. False for a document read from its text layer, including one with a few pages read by OCR, after a re-index that read the text layer, and on a new record before it is first indexed. Null or absent on a record stored without the field.
+   */
   isVLMOcrProcessed?: boolean | null | undefined;
   deletedByUserId?: string | null | undefined;
   /**
@@ -98,6 +114,9 @@ export type SemanticSearchGraphRecord = {
   isShared?: boolean | null | undefined;
   isDependentNode?: boolean | null | undefined;
   parentNodeId?: string | null | undefined;
+  /**
+   * True when the record's link in its source system must not be shown or opened (for example a storage console link or a local path). The response still carries webUrl; a client that honours this flag shows no external link for the record (where PipesHub can show the record itself, the client may offer that instead). Absent or false: the link may be shown.
+   */
   hideWeburl?: boolean | null | undefined;
   isInternal?: boolean | null | undefined;
   md5Checksum?: string | null | undefined;
@@ -141,6 +160,14 @@ export type SemanticSearchGraphRecord = {
    * connected app with a limit, only records inside it. Absent when there are none.
    */
   linkedRecords?: Array<SemanticSearchLinkedRecord> | undefined;
+  /**
+   * On `records` entries only: what the record's own source metadata says of it, one fact per
+   *
+   * @remarks
+   * line, as the assistant reads it in the record's header (for example its status or the
+   * version number its source gives it). Read from this record alone. Absent when there is none.
+   */
+  headerDetails?: Array<string> | undefined;
   key?: string | null | undefined;
   id?: string | null | undefined;
   rev?: string | null | undefined;
@@ -165,6 +192,7 @@ export const SemanticSearchGraphRecord$inboundSchema: z.ZodMiniType<
     externalRevisionId: z.optional(z.nullable(types.string())),
     externalRootGroupId: z.optional(z.nullable(types.string())),
     recordGroupId: z.optional(z.nullable(types.string())),
+    rootRecordGroupId: z.optional(z.nullable(types.string())),
     version: z.optional(z.nullable(types.number())),
     connectorName: z.optional(z.nullable(types.string())),
     mimeType: z.optional(z.nullable(types.string())),
@@ -213,6 +241,7 @@ export const SemanticSearchGraphRecord$inboundSchema: z.ZodMiniType<
     linkedRecords: types.optional(
       z.array(SemanticSearchLinkedRecord$inboundSchema),
     ),
+    headerDetails: types.optional(z.array(types.string())),
     _key: z.optional(z.nullable(types.string())),
     _id: z.optional(z.nullable(types.string())),
     _rev: z.optional(z.nullable(types.string())),

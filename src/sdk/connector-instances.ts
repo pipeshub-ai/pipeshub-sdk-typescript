@@ -4,6 +4,7 @@
 
 import { connectorInstancesCreateConnectorInstance } from "../funcs/connector-instances-create-connector-instance.js";
 import { connectorInstancesDeleteConnectorInstance } from "../funcs/connector-instances-delete-connector-instance.js";
+import { connectorInstancesGetConnectorDeletionStatus } from "../funcs/connector-instances-get-connector-deletion-status.js";
 import { connectorInstancesGetConnectorInstance } from "../funcs/connector-instances-get-connector-instance.js";
 import { connectorInstancesGetConnectorStats } from "../funcs/connector-instances-get-connector-stats.js";
 import { connectorInstancesListConnectorInstances } from "../funcs/connector-instances-list-connector-instances.js";
@@ -19,20 +20,23 @@ export class ConnectorInstances extends ClientSDK {
    * List connector instances
    *
    * @remarks
-   * Get all configured connector instances for your organization.<br><br>
-   * <b>Overview:</b><br>
+   * Get all configured connector instances for your organization.
+   *
+   * **Overview:**
+   *
    * Returns instances created by users, filtered by scope and permissions.
    * Team-scope connectors are visible to all org users. Personal connectors
    * are only visible to their creators, not even to admins. Knowledge bases
-   * (instances of type <code>KB</code>) are not listed here.<br><br>
-   * <b>Instance States:</b><br>
-   * <ul>
-   * <li><b>isConfigured:</b> All required settings are complete</li>
-   * <li><b>isAuthenticated:</b> OAuth flow complete or credentials valid</li>
-   * <li><b>isActive:</b> Connector is enabled for sync/agent</li>
-   * <li><b>desktopOnline:</b> Owner device's desktop app connected (Local FS only)</li>
-   * <li><b>ownerDeviceId / ownerDeviceName:</b> Desktop device that owns the connector, set on first enable (Local FS only)</li>
-   * </ul>
+   * (instances of type `KB`) are not listed here. A connected app with a knowledge
+   * limit gets only the instances its limit names, and the totals count only those.
+   *
+   * **Instance States:**
+   *
+   * - **isConfigured:** All required settings are complete
+   * - **isAuthenticated:** OAuth flow complete or credentials valid
+   * - **isActive:** Connector is enabled for sync/agent
+   * - **desktopOnline:** Owner device's desktop app connected (Local FS only)
+   * - **ownerDeviceId / ownerDeviceName:** Desktop device that owns the connector, set on first enable (Local FS only)
    */
   async listConnectorInstances(
     request?: operations.ListConnectorInstancesRequest | undefined,
@@ -49,26 +53,40 @@ export class ConnectorInstances extends ClientSDK {
    * Create connector instance
    *
    * @remarks
-   * Create a connector instance from a registry type.<br><br>
-   * <b>Body:</b><br>
-   * Put the auth fields the registry schema lists for <code>authType</code> in <code>config.auth</code>,
-   * flat, and the connector's own sync settings in <code>config.sync</code>. A connector that needs no
-   * OAuth sign-in is configured on creation.<br><br>
-   * <b>OAuth:</b><br>
-   * An admin may send the OAuth app's credentials in <code>config.auth</code>: the app is saved and
-   * linked. Anyone may send <code>config.auth.oauthConfigId</code> to use a saved app; non-admins must.
-   * Send <code>baseUrl</code>: the provider redirects to <code>{baseUrl}/{redirectUri}</code>.<br><br>
-   * <b>Scope Permissions:</b><br>
-   * <ul>
-   * <li><code>team</code> scope requires admin privileges</li>
-   * <li><code>personal</code> scope available to all users</li>
-   * </ul>
-   * <b>Next Steps After Creation:</b><br>
-   * <ol>
-   * <li>OAuth only: <code>GET /{id}/oauth/authorize</code>, then <code>GET /oauth/callback</code></li>
-   * <li>Optionally set sync and filters via <code>PUT /{id}/config/filters-sync</code></li>
-   * <li>Turn sync on via <code>POST /{id}/toggle</code></li>
-   * </ol>
+   * Create a connector instance from a registry type.
+   *
+   * **Body:**
+   *
+   * Put the auth fields the registry schema lists for `authType` in `config.auth`,
+   * flat, and the connector's own sync settings in `config.sync`. A connector that needs no
+   * OAuth sign-in is configured on creation.
+   *
+   * **OAuth:**
+   *
+   * The OAuth app's credentials may be sent in `config.auth`: the app is saved and linked.
+   * On a team connector (admins only) it is the organization's app. On a personal connector it is the
+   * caller's own app, admins included: only they can list, link, change or sign in with it, every
+   * required OAuth field (the client secret too) must be sent, and an address field must be a public
+   * `https://` address. Otherwise send `config.auth.oauthConfigId` to use a saved
+   * app: an organization app, or on a personal connector one of the caller's own. Someone else's own
+   * app answers like one that does not exist. A non-admin must send one or the other.
+   * Send `baseUrl`: the provider redirects to `{baseUrl}/{redirectUri}`.
+   *
+   * **Scope Permissions:**
+   *
+   * - `team` scope requires admin privileges
+   * - `personal` scope available to all users
+   *
+   * **Next Steps After Creation:**
+   *
+   * 1. OAuth only: `GET /{id}/oauth/authorize`, then `GET /oauth/callback`
+   * 2. Optionally set sync and filters via `PUT /{id}/config/filters-sync`
+   * 3. Turn sync on via `POST /{id}/toggle`
+   *
+   * **Tokens:** with an OAuth access token or a personal access token, only `connectorType`,
+   * `instanceName`, `scope`, `authType` and `config.sync` / `config.filters` may be sent, and
+   * `config.auth` only when empty; any other key gets `403`. Sending credentials needs an
+   * interactive user session.
    */
   async createConnectorInstance(
     request: models.CreateConnectorRequest,
@@ -86,15 +104,15 @@ export class ConnectorInstances extends ClientSDK {
    *
    * @remarks
    * Retrieve a specific connector instance by ID, together with the setup
-   * form of its connector type (<code>config</code>).<br><br>
-   * <b>Who can read an instance:</b><br>
-   * <ul>
-   * <li>Team scope: the creator and org admins. Other members get
-   * <code>404</code>, although the lists show them the instance.</li>
-   * <li>Personal scope: the creator only. An admin gets <code>404</code>.</li>
-   * </ul>
+   * form of its connector type (`config`).
+   *
+   * **Who can read an instance:**
+   *
+   * - Team scope: the creator and org admins. Other members get `404`, although the lists show them the instance.
+   * - Personal scope: the creator only. An admin gets `404`.
+   *
    * The ID of a knowledge base is accepted too: a knowledge base is stored
-   * as a connector instance of type <code>KB</code>.
+   * as a connector instance of type `KB`.
    */
   async getConnectorInstance(
     request: operations.GetConnectorInstanceRequest,
@@ -111,21 +129,38 @@ export class ConnectorInstances extends ClientSDK {
    * Delete connector instance
    *
    * @remarks
-   * Start the deletion of a connector instance and all associated data.<br><br>
-   * <b>Asynchronous:</b><br>
-   * The request is answered with <code>202</code> as soon as the instance is
-   * marked <code>DELETING</code>; its sync is stopped and its records,
-   * vectors and configuration are removed in the background.<br><br>
-   * <b>Permissions:</b><br>
-   * <ul>
-   * <li>The creator can delete their own instance</li>
-   * <li>An org admin can delete any instance, including another user's
-   * personal one (which the admin cannot read)</li>
-   * <li>Anyone else gets <code>404</code></li>
-   * </ul>
-   * <b>In use:</b><br>
-   * Refused with <code>409</code> while an agent uses the instance as a
-   * knowledge source.
+   * Start the deletion of a connector instance and all associated data.
+   *
+   * **Asynchronous:**
+   *
+   * The request is answered with `202` as soon as the instance is
+   * marked `DELETING`; its sync is stopped and its records,
+   * vectors and configuration are removed in the background.
+   *
+   * **Permissions:**
+   *
+   * - The creator can delete their own instance
+   * - An org admin can delete any instance, including another user's personal one (which the admin cannot read)
+   * - Anyone else gets `404`
+   *
+   * **In use:**
+   *
+   * Refused with `409` while an agent uses the instance as a
+   * knowledge source. Only the sources the agent has now count, not
+   * those that only a published version names. If the instance is a
+   * connector shared with the whole organization, or if its state
+   * can't be read, every agent that names it counts. Otherwise an
+   * agent counts if its owner can use the instance, and a service
+   * agent only if the instance is a collection that its service
+   * account can open: the account it has now, or that of a
+   * published version that names the collection. While a personal
+   * instance or a collection is turned off or signed out so that its
+   * records are hidden, it can't be told who can use it: an agent then
+   * counts whoever its owner is, and the message says to turn the
+   * instance on and try again. The message names only agents the
+   * caller can open and counts the others. Also `409` when the
+   * agents that use the instance, or who can open it, changed while
+   * the request ran: nothing is deleted, and it can be sent again.
    */
   async deleteConnectorInstance(
     request: operations.DeleteConnectorInstanceRequest,
@@ -139,17 +174,42 @@ export class ConnectorInstances extends ClientSDK {
   }
 
   /**
+   * Get how far a connector's removal has got
+   *
+   * @remarks
+   * While a connector is being removed (status `DELETING`), how many of its records
+   * are left, when the removal started and whether a step is being retried. Once the
+   * connector is gone this answers `404`; if its status left `DELETING` and it is still
+   * here, the removal failed and the connector was put back.
+   *
+   * <b>Who can read it:</b> whoever may delete the connector: an org admin, or the
+   * user who created it. Anyone else, and an ID no instance of the caller's
+   * organization has, get <code>404</code>.
+   */
+  async getConnectorDeletionStatus(
+    request: operations.GetConnectorDeletionStatusRequest,
+    options?: RequestOptions,
+  ): Promise<models.ConnectorDeletionStatus> {
+    return unwrapAsync(connectorInstancesGetConnectorDeletionStatus(
+      this,
+      request,
+      options,
+    ));
+  }
+
+  /**
    * Get connector statistics
    *
    * @remarks
    * Retrieve record counts of a connector instance, in total and per record
    * type, broken down by indexing status. The ID of a knowledge base is
    * accepted too (a knowledge base is stored as a connector instance of type
-   * <code>KB</code>); its stats report <code>origin: COLLECTION</code>.<br><br>
-   * <b>Who can read them:</b> the creator of the instance and, for a team
+   * `KB`); its stats report `origin: COLLECTION`.
+   *
+   * **Who can read them:** the creator of the instance and, for a team
    * instance, org admins. Stats use the same read gate as
-   * <code>GET /connectors/{connectorId}</code>: anyone else, including an
-   * admin reading another user's personal instance, gets <code>404</code>
+   * `GET /connectors/{connectorId}`: anyone else, including an
+   * admin reading another user's personal instance, gets `404`
    * ("This connector was removed, or you no longer have access. ..."), so
    * the instance's existence is not confirmed.
    *

@@ -8,7 +8,18 @@ Stored agent conversation document returned by non-list endpoints.
 ```typescript
 import { StoredAgentConversation } from "@pipeshub-ai/sdk/models";
 
-let value: StoredAgentConversation = {};
+let value: StoredAgentConversation = {
+  messages: [
+    {
+      appliedFilters: {
+        createdAfter: "2025-03-31",
+        createdBefore: "2025-03-31",
+        modifiedAfter: "2025-03-31",
+        modifiedBefore: "2025-03-31",
+      },
+    },
+  ],
+};
 ```
 
 ## Fields
@@ -34,6 +45,7 @@ let value: StoredAgentConversation = {};
 | `deletedBy`                                                                                                    | *string*                                                                                                       | :heavy_minus_sign:                                                                                             | N/A                                                                                                            |
 | `conversationErrors`                                                                                           | [models.StoredAgentConversationConversationError](../models/stored-agent-conversation-conversation-error.md)[] | :heavy_minus_sign:                                                                                             | N/A                                                                                                            |
 | `conversationSource`                                                                                           | [models.StoredAgentConversationConversationSource](../models/stored-agent-conversation-conversation-source.md) | :heavy_minus_sign:                                                                                             | N/A                                                                                                            |
+| `rev`                                                                                                          | *number*                                                                                                       | :heavy_minus_sign:                                                                                             | The conversation's change counter; it goes up each time the conversation changes.                              |
 | `lastActivityAt`                                                                                               | *number*                                                                                                       | :heavy_minus_sign:                                                                                             | N/A                                                                                                            |
 | `createdAt`                                                                                                    | [Date](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date)                  | :heavy_minus_sign:                                                                                             | N/A                                                                                                            |
 | `updatedAt`                                                                                                    | [Date](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date)                  | :heavy_minus_sign:                                                                                             | N/A                                                                                                            |

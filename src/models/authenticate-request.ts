@@ -56,7 +56,7 @@ export type Method = ClosedEnum<typeof Method>;
  * when present, are strings; other fields of the object are passed through. An
  * object without the field its method needs is refused later as a failed sign-in,
  * not as a validation error: `microsoft` without `idToken` answers `400`, and a Google
- * token that is not a JWT answers `500`.
+ * token that is not a JWT answers `401`.
  */
 export type Credentials =
   | PasswordCredentials
@@ -75,8 +75,9 @@ export type Credentials =
  * - `google`: `"google-id-token-string"`, or `{ credential: "google-id-token-string" }`
  * - `microsoft`: `{ idToken: "..." }`; an `accessToken` may be sent alongside but is not read
  *
- * SAML (`samlSso`), generic OAuth (`oauth`) and Azure AD (`azureAd`) sign-in were removed in 1.0
- * and are answered `400`. Azure AD accounts sign in with `microsoft`.
+ * SAML (`samlSso`) is answered `400` here: it signs in through `/saml/signIn`. Generic OAuth
+ * (`oauth`) and Azure AD (`azureAd`) sign-in were removed in 1.0 and are answered `400`.
+ * Azure AD accounts sign in with `microsoft`.
  *
  * Any top-level field not listed here is refused with `400`.
  */
@@ -97,7 +98,7 @@ export type AuthenticateRequest = {
    * when present, are strings; other fields of the object are passed through. An
    * object without the field its method needs is refused later as a failed sign-in,
    * not as a validation error: `microsoft` without `idToken` answers `400`, and a Google
-   * token that is not a JWT answers `500`.
+   * token that is not a JWT answers `401`.
    */
   credentials:
     | PasswordCredentials

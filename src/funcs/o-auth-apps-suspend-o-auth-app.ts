@@ -36,7 +36,7 @@ import { Result } from "../types/fp.js";
  *
  * Use this for temporary suspensions where you intend to reactivate later. For permanent removal, use `DELETE /oauth-clients/{appId}`. Suspending an app that is already suspended returns `400`.
  *
- * Creator-only.
+ * The creator or an org admin.
  *
  * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
@@ -47,9 +47,8 @@ export function oAuthAppsSuspendOAuthApp(
 ): APIPromise<
   Result<
     models.SuspendOAuthAppResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -75,9 +74,8 @@ async function $do(
   [
     Result<
       models.SuspendOAuthAppResponse,
-      | errors.ApplicationJsonErrorResponse
-      | errors.OAuthClientManagementRateLimitError
       | errors.ErrorResponse
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -164,9 +162,8 @@ async function $do(
 
   const [result] = await M.match<
     models.SuspendOAuthAppResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -177,11 +174,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.SuspendOAuthAppResponse$inboundSchema),
-    M.jsonErr(
-      [400, 401, 403, 404],
-      errors.ApplicationJsonErrorResponse$inboundSchema,
-    ),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

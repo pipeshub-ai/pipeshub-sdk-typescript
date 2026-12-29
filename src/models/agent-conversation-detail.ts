@@ -22,9 +22,21 @@ import {
   AgentConversationDetailPagination$inboundSchema,
 } from "./agent-conversation-detail-pagination.js";
 import {
+  ConversationForkOrigin,
+  ConversationForkOrigin$inboundSchema,
+} from "./conversation-fork-origin.js";
+import {
+  ConversationFork,
+  ConversationFork$inboundSchema,
+} from "./conversation-fork.js";
+import {
   ConversationModelInfo,
   ConversationModelInfo$inboundSchema,
 } from "./conversation-model-info.js";
+import {
+  ConversationScheduleOrigin,
+  ConversationScheduleOrigin$inboundSchema,
+} from "./conversation-schedule-origin.js";
 import {
   ConversationSharedBy,
   ConversationSharedBy$inboundSchema,
@@ -43,6 +55,10 @@ export type AgentConversationDetailSharedWith = {
   id?: string | undefined;
   userId?: string | undefined;
   accessLevel?: AgentConversationDetailAccessLevel | undefined;
+  /**
+   * When the person was given access.
+   */
+  addedAt?: Date | undefined;
 };
 
 export const AgentConversationDetailStatus = {
@@ -83,6 +99,27 @@ export type AgentConversationDetail = {
    * conversation initiator (the only user who can share a chat).
    */
   sharedBy?: ConversationSharedBy | undefined;
+  /**
+   * The conversation runs on the durable agent harness. A client reads
+   *
+   * @remarks
+   * which harness the chat is on from this, not from its latest answer.
+   */
+  durable?: boolean | undefined;
+  /**
+   * Where a forked conversation was copied from. Present only on a fork.
+   *
+   * @remarks
+   */
+  forkedFrom?: ConversationForkOrigin | undefined;
+  /**
+   * The caller's own forks of this conversation, oldest first. Absent when there are none.
+   */
+  forks?: Array<ConversationFork> | undefined;
+  /**
+   * ADR-SCH-02: the schedule whose firing made this conversation (a classic chat turn run as the schedule's owner). Absent on every other conversation.
+   */
+  origin?: ConversationScheduleOrigin | undefined;
   messages: Array<AgentConversationDetailMessage>;
   /**
    * AI model configuration recorded against a conversation or message.
@@ -92,11 +129,26 @@ export type AgentConversationDetail = {
    * Message pagination returned inside the `conversation` object. The
    *
    * @remarks
-   * handler paginates backwards from the end of the stored message array,
-   * then sorts the selected page in memory before serialization.
+   * handler paginates backwards from the end of the stored message array.
+   * The selected page keeps the stored order, unless `sortBy` names
+   * `messageType` or `content`, which sorts the page by that field.
    */
   pagination: AgentConversationDetailPagination;
   access: AgentConversationDetailAccess;
+  /**
+   * The conversation's change counter when the page was read. A client that follows
+   *
+   * @remarks
+   * changes asks for those after this value.
+   */
+  rev?: number | undefined;
+  /**
+   * The run still answering in this conversation, which the caller can follow; `null` when none
+   *
+   * @remarks
+   * is. Absent when the server does not run conversations as durable runs.
+   */
+  activeRunId?: string | null | undefined;
 };
 
 /** @internal */
@@ -116,6 +168,7 @@ export const AgentConversationDetailSharedWith$inboundSchema: z.ZodMiniType<
     accessLevel: types.optional(
       AgentConversationDetailAccessLevel$inboundSchema,
     ),
+    addedAt: types.optional(types.date()),
   }),
   z.transform((v) => {
     return remap$(v, {
@@ -156,10 +209,16 @@ export const AgentConversationDetail$inboundSchema: z.ZodMiniType<
   status: types.optional(AgentConversationDetailStatus$inboundSchema),
   failReason: types.optional(types.string()),
   sharedBy: types.optional(ConversationSharedBy$inboundSchema),
+  durable: types.optional(types.boolean()),
+  forkedFrom: types.optional(ConversationForkOrigin$inboundSchema),
+  forks: types.optional(z.array(ConversationFork$inboundSchema)),
+  origin: types.optional(ConversationScheduleOrigin$inboundSchema),
   messages: z.array(AgentConversationDetailMessage$inboundSchema),
   modelInfo: types.optional(ConversationModelInfo$inboundSchema),
   pagination: AgentConversationDetailPagination$inboundSchema,
   access: AgentConversationDetailAccess$inboundSchema,
+  rev: types.optional(types.number()),
+  activeRunId: z.optional(z.nullable(types.string())),
 });
 
 export function agentConversationDetailFromJSON(

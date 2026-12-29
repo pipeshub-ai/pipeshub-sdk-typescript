@@ -176,9 +176,7 @@ import { Pipeshub } from "@pipeshub-ai/sdk";
 const pipeshub = new Pipeshub();
 
 async function run() {
-  const result = await pipeshub.userAccount.refreshToken({
-    scopedToken: "<YOUR_BEARER_TOKEN_HERE>",
-  });
+  const result = await pipeshub.userAccount.refreshToken({});
 
   console.log(result);
 }
@@ -371,6 +369,7 @@ async function run() {
 
       // Depending on the method different errors may be thrown
       if (error instanceof errors.ErrorResponse) {
+        console.log(error.data$.accessNotices); // AccessNotices[]
         console.log(error.data$.error); // models.ErrorResponseError
       }
     }
@@ -386,7 +385,7 @@ run();
 * [`PipeshubError`](./src/models/errors/pipeshub-error.ts): The base class for HTTP error responses.
   * [`ErrorResponse`](./src/models/errors/error-response.ts): Standard error envelope returned by all errors routed through `ErrorMiddleware`. Applies to all `BaseError` subclasses including `HttpError`, `ValidationError`, and others. The `code` field is a machine-readable string identifying the error type (e.g. `HTTP_UNAUTHORIZED`, `HTTP_NOT_FOUND`, `VALIDATION_ERROR`, `INTERNAL_ERROR`). *
 
-<details><summary>Less common errors (22)</summary>
+<details><summary>Less common errors (20)</summary>
 
 <br />
 
@@ -399,22 +398,20 @@ run();
 
 
 **Inherit from [`PipeshubError`](./src/models/errors/pipeshub-error.ts)**:
-* [`OAuthClientManagementRateLimitError`](./src/models/errors/o-auth-client-management-rate-limit-error.ts): JSON body when OAuth client management routes exceed the per-minute rate limit (same limiter as other `/oauth-clients/*` routes). Status code `429`. Applicable to 20 of 141 methods.*
-* [`ApplicationJsonErrorResponse`](./src/models/errors/application-json-error-response.ts): Standard JSON error envelope from `ErrorMiddleware` for `BaseError` subclasses (`error.middleware.ts`). Returned for most API 4xx errors (unauthorized, forbidden, not found, validation failures, etc.). Applicable to 17 of 141 methods.*
-* [`OAuthErrorResponse`](./src/models/errors/o-auth-error-response.ts): OAuth 2.0 Error Response (RFC 6749 Section 5.2). Standard error format for OAuth endpoints. Applicable to 3 of 141 methods.*
-* [`RateLimitErrorResponse`](./src/models/errors/rate-limit-error-response.ts): Rate-limit error payload (shape differs from standard error responses). Status code `429`. Applicable to 3 of 141 methods.*
-* [`LocalFsDesktopRefusalError`](./src/models/errors/local-fs-desktop-refusal-error.ts): 409 body returned when a Local FS connector cannot sync because of its owner device. Status code `409`. Applicable to 2 of 141 methods.*
-* [`BadRequestError`](./src/models/errors/bad-request-error.ts): Error envelope for a failed request. Status code `400`. Applicable to 1 of 141 methods.*
-* [`UnauthorizedError`](./src/models/errors/unauthorized-error.ts): Error envelope for a failed request. Status code `401`. Applicable to 1 of 141 methods.*
-* [`OAuthBearerTokenError`](./src/models/errors/o-auth-bearer-token-error.ts): Error body written by the OAuth bearer-token middleware (RFC 6750 Section 3.1) on routes that accept only an OAuth access token, such as `GET /oauth2/userinfo`. The same `error`, `error_description` and `scope` values are repeated in the `WWW-Authenticate` response header. This is not the standard `ErrorResponse` envelope: `error` is a string. Applicable to 1 of 141 methods.*
-* [`ForbiddenError`](./src/models/errors/forbidden-error.ts): Error envelope for a failed request. Status code `403`. Applicable to 1 of 141 methods.*
-* [`StreamRecordErrorResponse`](./src/models/errors/stream-record-error-response.ts): Error payload returned by the legacy record-stream proxy when the downstream streaming request fails after route middleware has passed. Applicable to 1 of 141 methods.*
-* [`GetKnowledgeHubRootNodesUnprocessableEntityError`](./src/models/errors/get-knowledge-hub-root-nodes-unprocessable-entity-error.ts): Either of: - A typed query parameter could not be read: `page` or `limit` is not an   integer or is out of range (`page` below 1, `limit` outside 1-200),   `onlyContainers` or `flattened` is not a boolean, or `page`/`limit` was   sent more than once. `error.message` is the connector service's own   validation text. - A listing that spans a whole connector (a flattened listing, a search or a filter) was too large for the   database to hold in memory, so it was refused instead of cut short. No page is returned. Open a folder   (`GET /knowledgeBase/knowledge-hub/nodes/{parentType}/{parentId}`) to see its records, or add a search (`q`),   which keeps only matching records in memory. Choosing a connector, or a filter that keeps most records (such as   `nodeTypes`), does not help. Sorting by name with no filters is served from stored visibility where the   connector allows it and is not affected. Status code `422`. Applicable to 1 of 141 methods.*
-* [`GetKnowledgeHubChildNodesUnprocessableEntityError`](./src/models/errors/get-knowledge-hub-child-nodes-unprocessable-entity-error.ts): Either of: - A typed query parameter could not be read: `page` or `limit` is not an   integer or is out of range (`page` below 1, `limit` outside 1-200), or   `onlyContainers` or `flattened` is not a boolean. `error.message` is the   connector service's own validation text. - A listing that spans a whole connector (a flattened listing, a search or a filter) was too large for the   database to hold in memory, so it was refused instead of cut short. No page is returned. Open a folder   (`GET /knowledgeBase/knowledge-hub/nodes/{parentType}/{parentId}`) to see its records, or add a search (`q`),   which keeps only matching records in memory. Choosing a connector, or a filter that keeps most records (such as   `nodeTypes`), does not help. Sorting by name with no filters is served from stored visibility where the   connector allows it and is not affected. Status code `422`. Applicable to 1 of 141 methods.*
-* [`UploadAgentConversationChatAttachmentsUnprocessableEntityError`](./src/models/errors/upload-agent-conversation-chat-attachments-unprocessable-entity-error.ts): A PDF that could not be read within the upload's 50-second budget, or whose parse ran out of memory, is not attached (`<name> is too large or complex to read right now, so it wasn't attached. ...`). Only that upload fails. Status code `422`. Applicable to 1 of 141 methods.*
-* [`SearchHistoryInternalServerError`](./src/models/errors/search-history-internal-server-error.ts): Error envelope for a failed request. Status code `500`. Applicable to 1 of 141 methods.*
-* [`GetKnowledgeHubRootNodesServiceUnavailableError`](./src/models/errors/get-knowledge-hub-root-nodes-service-unavailable-error.ts): The database could not give this listing the memory it needs right now, because other requests were using it (nothing is wrong with the request). Retry after `Retry-After` seconds; the web app retries by itself. The body is the gateway's own busy message, not the service's wording. Status code `503`. Applicable to 1 of 141 methods.*
-* [`GetKnowledgeHubChildNodesServiceUnavailableError`](./src/models/errors/get-knowledge-hub-child-nodes-service-unavailable-error.ts): The database could not give this listing the memory it needs right now, because other requests were using it (nothing is wrong with the request). Retry after `Retry-After` seconds; the web app retries by itself. The body is the gateway's own busy message, not the service's wording. Status code `503`. Applicable to 1 of 141 methods.*
+* [`RateLimitErrorResponse`](./src/models/errors/rate-limit-error-response.ts): The body every limiter in `rate-limit.middleware.ts` sends (the app-wide one and a route's own). It is not the `ErrorResponse` envelope: it carries `retryAfter` and no `requestId`. Status code `429`. Applicable to 30 of 148 methods.*
+* [`OAuthErrorResponse`](./src/models/errors/o-auth-error-response.ts): OAuth 2.0 Error Response (RFC 6749 Section 5.2). Standard error format for OAuth endpoints. Applicable to 4 of 148 methods.*
+* [`LocalFsDesktopRefusalError`](./src/models/errors/local-fs-desktop-refusal-error.ts): 409 body returned when a Local FS connector cannot sync because of its owner device. Status code `409`. Applicable to 2 of 148 methods.*
+* [`BadRequestError`](./src/models/errors/bad-request-error.ts): Error envelope for a failed request. Status code `400`. Applicable to 1 of 148 methods.*
+* [`ConnectorOAuthCallbackFailureError`](./src/models/errors/connector-o-auth-callback-failure-error.ts): The body of a failed connector sign-in (`400`, or `503` for `temporarily_unavailable`). Applicable to 1 of 148 methods.*
+* [`UnauthorizedError`](./src/models/errors/unauthorized-error.ts): Error envelope for a failed request. Status code `401`. Applicable to 1 of 148 methods.*
+* [`OAuthBearerTokenError`](./src/models/errors/o-auth-bearer-token-error.ts): Error body written by the OAuth bearer-token middleware (RFC 6750 Section 3.1) on routes that accept only an OAuth access token, such as `GET /oauth2/userinfo`. The same `error`, `error_description` and `scope` values are repeated in the `WWW-Authenticate` response header. This is not the standard `ErrorResponse` envelope: `error` is a string. Applicable to 1 of 148 methods.*
+* [`ForbiddenError`](./src/models/errors/forbidden-error.ts): Error envelope for a failed request. Status code `403`. Applicable to 1 of 148 methods.*
+* [`StreamRecordErrorResponse`](./src/models/errors/stream-record-error-response.ts): Error payload returned by the legacy record-stream proxy when the downstream streaming request fails after route middleware has passed. Applicable to 1 of 148 methods.*
+* [`GetKnowledgeHubRootNodesUnprocessableEntityError`](./src/models/errors/get-knowledge-hub-root-nodes-unprocessable-entity-error.ts): Either of: - A typed query parameter could not be read: `page` or `limit` is not an   integer or is out of range (`page` below 1, `limit` outside 1-200),   `onlyContainers` or `flattened` is not a boolean, or `page`/`limit` was   sent more than once. `error.message` is the connector service's own   validation text. - A listing that spans a whole connector (a flattened listing, a search or a filter) was too large for the   database to hold in memory, so it was refused instead of cut short. No page is returned. Open a folder   (`GET /knowledgeBase/knowledge-hub/nodes/{parentType}/{parentId}`) to see its records, or add a search (`q`),   which keeps only matching records in memory. Choosing a connector, or a filter that keeps most records (such as   `nodeTypes`), does not help. Sorting by name with no filters is served from stored visibility where the   connector allows it and is not affected. Status code `422`. Applicable to 1 of 148 methods.*
+* [`GetKnowledgeHubChildNodesUnprocessableEntityError`](./src/models/errors/get-knowledge-hub-child-nodes-unprocessable-entity-error.ts): Either of: - A typed query parameter could not be read: `page` or `limit` is not an   integer or is out of range (`page` below 1, `limit` outside 1-200), or   `onlyContainers` or `flattened` is not a boolean. `error.message` is the   connector service's own validation text. - A listing that spans a whole connector (a flattened listing, a search or a filter) was too large for the   database to hold in memory, so it was refused instead of cut short. No page is returned. Open a folder   (`GET /knowledgeBase/knowledge-hub/nodes/{parentType}/{parentId}`) to see its records, or add a search (`q`),   which keeps only matching records in memory. Choosing a connector, or a filter that keeps most records (such as   `nodeTypes`), does not help. Sorting by name with no filters is served from stored visibility where the   connector allows it and is not affected. Status code `422`. Applicable to 1 of 148 methods.*
+* [`SearchHistoryInternalServerError`](./src/models/errors/search-history-internal-server-error.ts): Error envelope for a failed request. Status code `500`. Applicable to 1 of 148 methods.*
+* [`GetKnowledgeHubRootNodesServiceUnavailableError`](./src/models/errors/get-knowledge-hub-root-nodes-service-unavailable-error.ts): The database could not answer this listing right now (nothing is wrong with the request): other requests were using the memory it needs, or the graph store lost its connection, timed out or is restarting. Retry after `Retry-After` seconds; the web app retries by itself. The body is the gateway's own busy message, or "We couldn't reach PipesHub's database just now. Please try again in a few seconds." when the store could not be reached. Status code `503`. Applicable to 1 of 148 methods.*
+* [`GetKnowledgeHubChildNodesServiceUnavailableError`](./src/models/errors/get-knowledge-hub-child-nodes-service-unavailable-error.ts): The database could not answer this listing right now (nothing is wrong with the request): other requests were using the memory it needs, or the graph store lost its connection, timed out or is restarting. Retry after `Retry-After` seconds; the web app retries by itself. The body is the gateway's own busy message, or "We couldn't reach PipesHub's database just now. Please try again in a few seconds." when the store could not be reached. Status code `503`. Applicable to 1 of 148 methods.*
 * [`ResponseValidationError`](./src/models/errors/response-validation-error.ts): Type mismatch between the data returned from the server and the structure expected by the SDK. See `error.rawValue` for the raw value and `error.pretty()` for a nicely formatted multi-line string.
 
 </details>
@@ -436,9 +433,9 @@ You can override the default server globally by passing a server index to the `s
 
 If the selected server has variables, you may override its default values through the additional parameters made available in the SDK constructor:
 
-| Variable       | Parameter             | Default              | Description                                                                                                                                                  |
-| -------------- | --------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `instance_url` | `instanceUrl: string` | `"app.pipeshub.com"` | Host name, with an optional port, of a PipesHub instance served over HTTPS. For a plain-HTTP instance, such as a local one, set the full server URL instead. |
+| Variable       | Parameter             | Default              | Description                                                                                                                                                                                                                                      |
+| -------------- | --------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `instance_url` | `instanceUrl: string` | `"app.pipeshub.com"` | Host name, with an optional port, of a PipesHub instance served over HTTPS, without a scheme. For a plain-HTTP instance, such as a local one, replace the whole server URL (for example http://localhost:3000) instead of setting this variable. |
 
 #### Example
 
@@ -620,6 +617,7 @@ const sdk = new Pipeshub({ debugLogger: console });
 * [createConnectorInstance](docs/sdks/connectorinstances/README.md#createconnectorinstance) - Create connector instance
 * [getConnectorInstance](docs/sdks/connectorinstances/README.md#getconnectorinstance) - Get connector instance
 * [deleteConnectorInstance](docs/sdks/connectorinstances/README.md#deleteconnectorinstance) - Delete connector instance
+* [getConnectorDeletionStatus](docs/sdks/connectorinstances/README.md#getconnectordeletionstatus) - Get how far a connector's removal has got
 * [getConnectorStats](docs/sdks/connectorinstances/README.md#getconnectorstats) - Get connector statistics
 * [resyncConnector](docs/sdks/connectorinstances/README.md#resyncconnector) - Resync connector
 * [stopConnectorSync](docs/sdks/connectorinstances/README.md#stopconnectorsync) - Stop the running sync for a connector
@@ -645,6 +643,7 @@ const sdk = new Pipeshub({ debugLogger: console });
 * [searchArchivedConversations](docs/sdks/conversations/README.md#searcharchivedconversations) - Search archived conversations
 * [getConversationById](docs/sdks/conversations/README.md#getconversationbyid) - Get conversation by ID
 * [deleteConversationById](docs/sdks/conversations/README.md#deleteconversationbyid) - Delete conversation
+* [purgeTemporaryConversation](docs/sdks/conversations/README.md#purgetemporaryconversation) - Purge a temporary conversation
 * [addMessage](docs/sdks/conversations/README.md#addmessage) - Add message (non-streaming)
 * [addMessageStream](docs/sdks/conversations/README.md#addmessagestream) - Add message to a conversation with streaming response
 * [updateConversationTitle](docs/sdks/conversations/README.md#updateconversationtitle) - Update conversation title
@@ -669,9 +668,9 @@ const sdk = new Pipeshub({ debugLogger: console });
 * [updateRecord](docs/sdks/knowledgebase/README.md#updaterecord) - Update record
 * [updateRecordForm](docs/sdks/knowledgebase/README.md#updaterecordform) - Update record
 * [deleteRecord](docs/sdks/knowledgebase/README.md#deleterecord) - Delete record
-* [restoreRecord](docs/sdks/knowledgebase/README.md#restorerecord) - Restore a deleted record
-* [restoreRecords](docs/sdks/knowledgebase/README.md#restorerecords) - Restore several deleted records
-* [listTrash](docs/sdks/knowledgebase/README.md#listtrash) - List a collection's recently deleted items
+* [~~restoreRecord~~](docs/sdks/knowledgebase/README.md#restorerecord) - Restore a deleted record :warning: **Deprecated**
+* [~~restoreRecords~~](docs/sdks/knowledgebase/README.md#restorerecords) - Restore several deleted records :warning: **Deprecated**
+* [~~listTrash~~](docs/sdks/knowledgebase/README.md#listtrash) - List a collection's recently deleted items :warning: **Deprecated**
 * [streamRecordBuffer](docs/sdks/knowledgebase/README.md#streamrecordbuffer) - Stream record content
 * [createFolder](docs/sdks/knowledgebase/README.md#createfolder) - Create folder
 * [createSubfolder](docs/sdks/knowledgebase/README.md#createsubfolder) - Create subfolder
@@ -679,6 +678,7 @@ const sdk = new Pipeshub({ debugLogger: console });
 * [deleteFolder](docs/sdks/knowledgebase/README.md#deletefolder) - Delete folder
 * [uploadRecords](docs/sdks/knowledgebase/README.md#uploadrecords) - Upload files to knowledge base or folder
 * [getUploadLimits](docs/sdks/knowledgebase/README.md#getuploadlimits) - Get knowledge base upload limits
+* [getUploadReadiness](docs/sdks/knowledgebase/README.md#getuploadreadiness) - Check that files can be uploaded
 * [reindexRecord](docs/sdks/knowledgebase/README.md#reindexrecord) - Reindex single record
 * [reindexRecordGroup](docs/sdks/knowledgebase/README.md#reindexrecordgroup) - Reindex record group
 * [moveRecord](docs/sdks/knowledgebase/README.md#moverecord) - Move record to another location
@@ -740,6 +740,7 @@ const sdk = new Pipeshub({ debugLogger: console });
 * [listPersonalAccessTokens](docs/sdks/personalaccesstokens/README.md#listpersonalaccesstokens) - List your own personal access tokens
 * [createPersonalAccessToken](docs/sdks/personalaccesstokens/README.md#createpersonalaccesstoken) - Create a personal access token
 * [listPersonalAccessTokenScopes](docs/sdks/personalaccesstokens/README.md#listpersonalaccesstokenscopes) - List scopes available for a new personal access token
+* [updatePersonalAccessTokenKnowledgeLimit](docs/sdks/personalaccesstokens/README.md#updatepersonalaccesstokenknowledgelimit) - Change what one of your own personal access tokens can see
 * [revokePersonalAccessToken](docs/sdks/personalaccesstokens/README.md#revokepersonalaccesstoken) - Revoke one of your own personal access tokens
 * [adminListPersonalAccessTokens](docs/sdks/personalaccesstokens/README.md#adminlistpersonalaccesstokens) - Admin: list every active personal access token in the org
 * [adminRevokePersonalAccessToken](docs/sdks/personalaccesstokens/README.md#adminrevokepersonalaccesstoken) - Admin: revoke any user's personal access token by id
@@ -754,6 +755,9 @@ const sdk = new Pipeshub({ debugLogger: console });
 * [deleteSearchById](docs/sdks/semanticsearch/README.md#deletesearchbyid) - Delete search by ID
 * [archiveSearch](docs/sdks/semanticsearch/README.md#archivesearch) - Archive a search
 * [unarchiveSearch](docs/sdks/semanticsearch/README.md#unarchivesearch) - Unarchive a search
+* [grepRecords](docs/sdks/semanticsearch/README.md#greprecords) - Find an exact string or regular expression
+* [searchEntities](docs/sdks/semanticsearch/README.md#searchentities) - Search knowledge-graph entities
+* [entityNeighbors](docs/sdks/semanticsearch/README.md#entityneighbors) - Get an entity's records, related entities and relation types
 
 ### [UserAccount](docs/sdks/useraccount/README.md)
 
@@ -820,6 +824,7 @@ To read more about standalone functions, check [FUNCTIONS.md](./FUNCTIONS.md).
 - [`connectorGetRecordContent`](docs/sdks/connector/README.md#getrecordcontent) - Get a record's full parsed content and metadata
 - [`connectorInstancesCreateConnectorInstance`](docs/sdks/connectorinstances/README.md#createconnectorinstance) - Create connector instance
 - [`connectorInstancesDeleteConnectorInstance`](docs/sdks/connectorinstances/README.md#deleteconnectorinstance) - Delete connector instance
+- [`connectorInstancesGetConnectorDeletionStatus`](docs/sdks/connectorinstances/README.md#getconnectordeletionstatus) - Get how far a connector's removal has got
 - [`connectorInstancesGetConnectorInstance`](docs/sdks/connectorinstances/README.md#getconnectorinstance) - Get connector instance
 - [`connectorInstancesGetConnectorStats`](docs/sdks/connectorinstances/README.md#getconnectorstats) - Get connector statistics
 - [`connectorInstancesListConnectorInstances`](docs/sdks/connectorinstances/README.md#listconnectorinstances) - List connector instances
@@ -844,6 +849,7 @@ To read more about standalone functions, check [FUNCTIONS.md](./FUNCTIONS.md).
 - [`conversationsGetArchivedConversations`](docs/sdks/conversations/README.md#getarchivedconversations) - List archived conversations
 - [`conversationsGetConversationById`](docs/sdks/conversations/README.md#getconversationbyid) - Get conversation by ID
 - [`conversationsPinConversation`](docs/sdks/conversations/README.md#pinconversation) - Pin conversation
+- [`conversationsPurgeTemporaryConversation`](docs/sdks/conversations/README.md#purgetemporaryconversation) - Purge a temporary conversation
 - [`conversationsRegenerateAnswer`](docs/sdks/conversations/README.md#regenerateanswer) - Regenerate AI response
 - [`conversationsSearchArchivedConversations`](docs/sdks/conversations/README.md#searcharchivedconversations) - Search archived conversations
 - [`conversationsStreamChat`](docs/sdks/conversations/README.md#streamchat) - Create conversation with streaming response
@@ -860,13 +866,11 @@ To read more about standalone functions, check [FUNCTIONS.md](./FUNCTIONS.md).
 - [`knowledgeBaseGetKnowledgeBase`](docs/sdks/knowledgebase/README.md#getknowledgebase) - Get knowledge base by ID
 - [`knowledgeBaseGetRecordById`](docs/sdks/knowledgebase/README.md#getrecordbyid) - Get record by ID
 - [`knowledgeBaseGetUploadLimits`](docs/sdks/knowledgebase/README.md#getuploadlimits) - Get knowledge base upload limits
+- [`knowledgeBaseGetUploadReadiness`](docs/sdks/knowledgebase/README.md#getuploadreadiness) - Check that files can be uploaded
 - [`knowledgeBaseListKnowledgeBases`](docs/sdks/knowledgebase/README.md#listknowledgebases) - List all knowledge bases
-- [`knowledgeBaseListTrash`](docs/sdks/knowledgebase/README.md#listtrash) - List a collection's recently deleted items
 - [`knowledgeBaseMoveRecord`](docs/sdks/knowledgebase/README.md#moverecord) - Move record to another location
 - [`knowledgeBaseReindexRecord`](docs/sdks/knowledgebase/README.md#reindexrecord) - Reindex single record
 - [`knowledgeBaseReindexRecordGroup`](docs/sdks/knowledgebase/README.md#reindexrecordgroup) - Reindex record group
-- [`knowledgeBaseRestoreRecord`](docs/sdks/knowledgebase/README.md#restorerecord) - Restore a deleted record
-- [`knowledgeBaseRestoreRecords`](docs/sdks/knowledgebase/README.md#restorerecords) - Restore several deleted records
 - [`knowledgeBaseStreamRecordBuffer`](docs/sdks/knowledgebase/README.md#streamrecordbuffer) - Stream record content
 - [`knowledgeBaseUpdateFolder`](docs/sdks/knowledgebase/README.md#updatefolder) - Update folder
 - [`knowledgeBaseUpdateKnowledgeBase`](docs/sdks/knowledgebase/README.md#updateknowledgebase) - Update knowledge base
@@ -907,12 +911,16 @@ To read more about standalone functions, check [FUNCTIONS.md](./FUNCTIONS.md).
 - [`personalAccessTokensListPersonalAccessTokens`](docs/sdks/personalaccesstokens/README.md#listpersonalaccesstokens) - List your own personal access tokens
 - [`personalAccessTokensListPersonalAccessTokenScopes`](docs/sdks/personalaccesstokens/README.md#listpersonalaccesstokenscopes) - List scopes available for a new personal access token
 - [`personalAccessTokensRevokePersonalAccessToken`](docs/sdks/personalaccesstokens/README.md#revokepersonalaccesstoken) - Revoke one of your own personal access tokens
+- [`personalAccessTokensUpdatePersonalAccessTokenKnowledgeLimit`](docs/sdks/personalaccesstokens/README.md#updatepersonalaccesstokenknowledgelimit) - Change what one of your own personal access tokens can see
 - [`semanticSearchArchiveSearch`](docs/sdks/semanticsearch/README.md#archivesearch) - Archive a search
 - [`semanticSearchDeleteSearchById`](docs/sdks/semanticsearch/README.md#deletesearchbyid) - Delete search by ID
 - [`semanticSearchDeleteSearchHistory`](docs/sdks/semanticsearch/README.md#deletesearchhistory) - Clear all search history
+- [`semanticSearchEntityNeighbors`](docs/sdks/semanticsearch/README.md#entityneighbors) - Get an entity's records, related entities and relation types
 - [`semanticSearchGetSearchById`](docs/sdks/semanticsearch/README.md#getsearchbyid) - Get search by ID
+- [`semanticSearchGrepRecords`](docs/sdks/semanticsearch/README.md#greprecords) - Find an exact string or regular expression
 - [`semanticSearchRetrieve`](docs/sdks/semanticsearch/README.md#retrieve) - Retrieve chunks with citations
 - [`semanticSearchSearch`](docs/sdks/semanticsearch/README.md#search) - Perform semantic search
+- [`semanticSearchSearchEntities`](docs/sdks/semanticsearch/README.md#searchentities) - Search knowledge-graph entities
 - [`semanticSearchSearchHistory`](docs/sdks/semanticsearch/README.md#searchhistory) - Get search history
 - [`semanticSearchUnarchiveSearch`](docs/sdks/semanticsearch/README.md#unarchivesearch) - Unarchive a search
 - [`userAccountAuthenticate`](docs/sdks/useraccount/README.md#authenticate) - Authenticate user with credentials
@@ -927,6 +935,9 @@ To read more about standalone functions, check [FUNCTIONS.md](./FUNCTIONS.md).
 - ~~[`knowledgeBaseGetKnowledgeHubChildNodes`](docs/sdks/knowledgehub/README.md#getknowledgehubchildnodes)~~ - Get knowledge hub child nodes :warning: **Deprecated**
 - ~~[`knowledgeBaseGetKnowledgeHubRootNodes`](docs/sdks/knowledgebase/README.md#getknowledgehubrootnodes)~~ - Get knowledge hub root nodes :warning: **Deprecated**
 - ~~[`knowledgeBaseGetKnowledgeHubRootNodes`](docs/sdks/knowledgehub/README.md#getknowledgehubrootnodes)~~ - Get knowledge hub root nodes :warning: **Deprecated**
+- ~~[`knowledgeBaseListTrash`](docs/sdks/knowledgebase/README.md#listtrash)~~ - List a collection's recently deleted items :warning: **Deprecated**
+- ~~[`knowledgeBaseRestoreRecord`](docs/sdks/knowledgebase/README.md#restorerecord)~~ - Restore a deleted record :warning: **Deprecated**
+- ~~[`knowledgeBaseRestoreRecords`](docs/sdks/knowledgebase/README.md#restorerecords)~~ - Restore several deleted records :warning: **Deprecated**
 
 </details>
 <!-- End Standalone functions [standalone-funcs] -->

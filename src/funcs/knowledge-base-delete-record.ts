@@ -46,15 +46,9 @@ import { Result } from "../types/fp.js";
  * - Associated storage file
  * - Indexed content and embeddings
  *
- * **Trash:** With "Move Deleted Records to the Trash" on in Labs, the record
- * goes to the trash instead: it disappears from search, chat and lists at once,
- * its embeddings are removed, and the record and its file stay until the scheduled
- * purge. The response then carries `softDeleted: true` and the `batchId`, and the
- * record can be brought back with `POST /knowledgeBase/record/{recordId}/restore`.
- * With the setting off, the delete is immediate and cannot be undone.
- * A folder sent to the trash this way goes alone: the records inside it stay live and
- * readable. `DELETE /knowledgeBase/{kbId}/folder/{folderId}` trashes a folder with its
- * contents.
+ * The delete is immediate and cannot be undone; a collection has no trash.
+ * A folder deleted this way is deleted with everything inside it, as
+ * `DELETE /knowledgeBase/{kbId}/folder/{folderId}` deletes it.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */

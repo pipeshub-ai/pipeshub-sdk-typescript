@@ -18,15 +18,31 @@ export type AgentConversationDetailAccessAccessLevel = OpenEnum<
   typeof AgentConversationDetailAccessAccessLevel
 >;
 
+export const AgentConversationDetailAccessRole = {
+  Owner: "owner",
+  Collaborator: "collaborator",
+  Viewer: "viewer",
+} as const;
+export type AgentConversationDetailAccessRole = OpenEnum<
+  typeof AgentConversationDetailAccessRole
+>;
+
 export type AgentConversationDetailAccess = {
   isOwner?: boolean | undefined;
   accessLevel?: AgentConversationDetailAccessAccessLevel | undefined;
+  role?: AgentConversationDetailAccessRole | undefined;
 };
 
 /** @internal */
 export const AgentConversationDetailAccessAccessLevel$inboundSchema:
   z.ZodMiniType<AgentConversationDetailAccessAccessLevel, unknown> = openEnums
     .inboundSchema(AgentConversationDetailAccessAccessLevel);
+
+/** @internal */
+export const AgentConversationDetailAccessRole$inboundSchema: z.ZodMiniType<
+  AgentConversationDetailAccessRole,
+  unknown
+> = openEnums.inboundSchema(AgentConversationDetailAccessRole);
 
 /** @internal */
 export const AgentConversationDetailAccess$inboundSchema: z.ZodMiniType<
@@ -37,6 +53,7 @@ export const AgentConversationDetailAccess$inboundSchema: z.ZodMiniType<
   accessLevel: types.optional(
     AgentConversationDetailAccessAccessLevel$inboundSchema,
   ),
+  role: types.optional(AgentConversationDetailAccessRole$inboundSchema),
 });
 
 export function agentConversationDetailAccessFromJSON(

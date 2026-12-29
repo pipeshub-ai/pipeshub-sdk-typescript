@@ -31,14 +31,24 @@ import { Result } from "../types/fp.js";
  * Delete OAuth configuration
  *
  * @remarks
- * Delete an OAuth configuration.<br><br>
- * <b>Admin Only:</b><br>
- * Only admins can delete OAuth configurations.<br><br>
- * <b>Warning:</b><br>
+ * Delete an OAuth configuration.
+ *
+ * **Who may delete:**
+ *
+ * Admins delete the organization's OAuth configurations. A person's own OAuth app, made
+ * when they entered their own client ID and secret on a personal connector, is deleted
+ * by that person only; to everyone else it answers like a missing one.
+ *
+ * **Warning:**
+ *
  * The server does not check whether connectors still use the configuration:
  * it is deleted either way, and those connectors lose their OAuth app.
  *
- * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
+ * **Interactive session only:**
+ *
+ * OAuth access tokens and personal access tokens are refused with `403`.
+ *
+ * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
 export function oAuthConfigurationDeleteOAuthConfig(
   client: PipeshubCore,
@@ -115,13 +125,13 @@ async function $do(
   }));
 
   const securityInput = await extractSecurity(client._options.security);
-  const requestSecurity = resolveGlobalSecurity(securityInput, [0, 1]);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,
     baseURL: options?.serverURL ?? client._baseURL ?? "",
     operationID: "deleteOAuthConfig",
-    oAuth2Scopes: ["connector:delete"],
+    oAuth2Scopes: null,
 
     resolvedSecurity: requestSecurity,
 
@@ -176,8 +186,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, operations.DeleteOAuthConfigResponse$inboundSchema),
-    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

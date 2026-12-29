@@ -15,10 +15,12 @@ export class OpenIDConnect extends ClientSDK {
    * OpenID Connect UserInfo Endpoint.
    *
    * Returns claims about the authenticated user. Requires a valid access token
-   * with the `openid` scope.
+   * with the `openid` scope. A token issued for the MCP endpoint (`resource` =
+   * `{issuer}/mcp`, RFC 8707) is accepted here when it carries `openid`, so an MCP client
+   * such as ChatGPT can read who signed in; a token for any other audience is refused.
    *
    * **Available Claims:**
-   * - `user_id` - User identifier
+   * - `sub`, `user_id` - User identifier (the same value)
    * - `name`, `given_name`, `family_name` - Name claims (with `profile` scope)
    * - `email`, `email_verified` - Email claims (with `email` scope)
    *

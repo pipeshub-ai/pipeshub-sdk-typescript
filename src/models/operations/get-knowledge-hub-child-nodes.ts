@@ -41,6 +41,7 @@ export type ParentType = ClosedEnum<typeof ParentType>;
  * Field to sort results by. Omitted → default `updatedAt`.
  *
  * @remarks
+ * `type` and `origin` list by name where the graph store keeps no such order.
  * Any other value is answered `400` ("Invalid sort_by: ...").
  */
 export const GetKnowledgeHubChildNodesSortBy = {
@@ -49,11 +50,13 @@ export const GetKnowledgeHubChildNodesSortBy = {
   UpdatedAt: "updatedAt",
   Size: "size",
   Type: "type",
+  Origin: "origin",
 } as const;
 /**
  * Field to sort results by. Omitted → default `updatedAt`.
  *
  * @remarks
+ * `type` and `origin` list by name where the graph store keeps no such order.
  * Any other value is answered `400` ("Invalid sort_by: ...").
  */
 export type GetKnowledgeHubChildNodesSortBy = ClosedEnum<
@@ -136,6 +139,7 @@ export type GetKnowledgeHubChildNodesRequest = {
    * Field to sort results by. Omitted → default `updatedAt`.
    *
    * @remarks
+   * `type` and `origin` list by name where the graph store keeps no such order.
    * Any other value is answered `400` ("Invalid sort_by: ...").
    */
   sortBy?: GetKnowledgeHubChildNodesSortBy | undefined;
@@ -153,6 +157,8 @@ export type GetKnowledgeHubChildNodesRequest = {
    * (inclusive) after surrounding whitespace is removed, otherwise `400`.
    * When provided, the endpoint searches across all
    * descendants of the parent node.
+   * A query that ends in a file ending also finds the file of that whole name (`report.pdf`).
+   * Length counts UTF-16 units, so one emoji is two characters.
    * A repeated `q` is joined with commas into one query, and a `q` sent as an object
    * (`q[a]=b`) is refused with `400` ("Search query must be text").
    */
@@ -176,7 +182,8 @@ export type GetKnowledgeHubChildNodesRequest = {
    * `MESSAGE`, `MAIL`, `GROUP_MAIL`, `TICKET`, `COMMENT`,
    * `INLINE_COMMENT`, `CONFLUENCE_PAGE`, `CONFLUENCE_BLOGPOST`,
    * `SHAREPOINT_PAGE`, `SHAREPOINT_LIST`, `SHAREPOINT_LIST_ITEM`,
-   * `SHAREPOINT_DOCUMENT_LIBRARY`, `LINK`, `PROJECT`, `PULL_REQUEST`,
+   * `SHAREPOINT_DOCUMENT_LIBRARY`, `LINK`, `PROJECT`, `RELEASE`, `ITERATION`,
+   * `PULL_REQUEST`,
    * `MEETING`, `PRODUCT`, `DEAL`, `CASE`, `TASK`, `ARTIFACT`,
    * `CODE_FILE`, `SQL_TABLE`, `SQL_VIEW`, `OTHERS`
    */
@@ -199,6 +206,28 @@ export type GetKnowledgeHubChildNodesRequest = {
    */
   connectorIds?: string | undefined;
   /**
+   * Comma-separated user or person ids, at most 20, each made of letters, digits and `.`, `_`, `:` or `-`.
+   *
+   * @remarks
+   * Lists the records with an author edge to any of them (OR). It combines with the other filters as AND,
+   * turns on the flattened search like the other content filters, and rides in the cursor. Apps, record
+   * groups and folders have no author, so none is listed. An id of another organisation, or one that does not
+   * exist, lists nothing. More ids, or an id in another format, is answered `400`. Find the people to pass
+   * with `GET /search/people` (`connectorIds` keeps it to the app or collection you list).
+   */
+  authorIds?: string | undefined;
+  /**
+   * Comma-separated user or person ids, at most 20, in the same format as `authorIds`. Lists the records last
+   *
+   * @remarks
+   * modified by any of them (OR). It combines with `authorIds` and the other filters as AND, turns on the
+   * flattened search like the other content filters, and rides in the cursor. Apps, record groups and folders
+   * have no last editor, so none is listed. An id of another organisation, or one that does not exist, lists
+   * nothing. More ids, or an id in another format, is answered `400`. Find the people to pass with
+   * `GET /search/people?role=editor`.
+   */
+  modifierIds?: string | undefined;
+  /**
    * Comma-separated list of indexing statuses to include. An unknown value
    *
    * @remarks
@@ -216,6 +245,7 @@ export type GetKnowledgeHubChildNodesRequest = {
    * Both bounds are optional (you may send just `gte:...` or just
    * `lte:...`). Timestamps must be in the range 0 to 9999999999999 and
    * `gte` must be less than or equal to `lte` when both are present.
+   * Anything else, also a part without `gte:` or `lte:`, is answered `400`.
    */
   createdAt?: string | undefined;
   /**
@@ -230,7 +260,8 @@ export type GetKnowledgeHubChildNodesRequest = {
    * @remarks
    * Both bounds are optional. Values must be non-negative and at most
    * 1099511627776 (1 TB). `gte` must be less than or equal to `lte`
-   * when both are present.
+   * when both are present. Anything else, also a part without `gte:`
+   * or `lte:`, is answered `400`.
    */
   size?: string | undefined;
   /**
@@ -251,7 +282,7 @@ export type GetKnowledgeHubChildNodesRequest = {
    * An unknown value is answered `400` ("Invalid include value(s): ...").
    * Maximum 100 items.
    *
-   * Valid values: `breadcrumbs`, `counts`, `availableFilters`, `permissions`
+   * Valid values: `breadcrumbs`, `counts`, `availableFilters`, `permissions`, `exactTotal`
    */
   include?: string | undefined;
 };
@@ -316,6 +347,8 @@ export type GetKnowledgeHubChildNodesRequest$Outbound = {
   recordTypes?: string | undefined;
   origins?: string | undefined;
   connectorIds?: string | undefined;
+  authorIds?: string | undefined;
+  modifierIds?: string | undefined;
   indexingStatus?: string | undefined;
   createdAt?: string | undefined;
   updatedAt?: string | undefined;
@@ -348,6 +381,8 @@ export const GetKnowledgeHubChildNodesRequest$outboundSchema: z.ZodMiniType<
   recordTypes: z.optional(z.string()),
   origins: z.optional(z.string()),
   connectorIds: z.optional(z.string()),
+  authorIds: z.optional(z.string()),
+  modifierIds: z.optional(z.string()),
   indexingStatus: z.optional(z.string()),
   createdAt: z.optional(z.string()),
   updatedAt: z.optional(z.string()),

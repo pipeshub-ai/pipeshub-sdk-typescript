@@ -40,9 +40,11 @@ import { Result } from "../types/fp.js";
  * that org — the same signing, hashing, and revocation machinery as
  * `/oauth2/token`, reused rather than duplicated.
  *
- * `scopes` is validated against the org's configured `MCP_SCOPES`
- * env var, not the full role-aware OAuth-app scope catalog — a
- * non-admin can request any scope in that set.
+ * `scopes` is validated against the caller's role, as for an OAuth app
+ * the caller registers: a member may request any scope except the
+ * admin-only ones, an org admin any scope. A scope from the stock
+ * `MCP_SCOPES` list that the instance's `MCP_SCOPES` leaves out is
+ * refused, so an operator can still narrow PATs that way.
  *
  * **Session only.** The bearer token must be the user's interactive
  * session JWT. OAuth access tokens and personal access tokens
@@ -62,9 +64,8 @@ export function personalAccessTokensCreatePersonalAccessToken(
 ): APIPromise<
   Result<
     models.CreatePatResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -90,9 +91,8 @@ async function $do(
   [
     Result<
       models.CreatePatResponse,
-      | errors.ApplicationJsonErrorResponse
-      | errors.OAuthClientManagementRateLimitError
       | errors.ErrorResponse
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -174,9 +174,8 @@ async function $do(
 
   const [result] = await M.match<
     models.CreatePatResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -187,11 +186,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(201, models.CreatePatResponse$inboundSchema),
-    M.jsonErr(
-      [400, 401, 403],
-      errors.ApplicationJsonErrorResponse$inboundSchema,
-    ),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

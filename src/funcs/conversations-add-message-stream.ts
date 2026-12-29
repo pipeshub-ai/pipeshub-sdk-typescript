@@ -45,6 +45,17 @@ import { Result } from "../types/fp.js";
  * `/conversations/stream`, while the terminal result reflects an
  * existing conversation.
  *
+ * **Routing (one request)**
+ *
+ * The server decides whether the durable agent harness or today's
+ * loop answers this turn, from the organization's rollout, the chat
+ * mode and the conversation's own record (a project's conversation
+ * stays on today's loop). Either way the answer streams on this
+ * response. On the durable harness, the first `conversation_created`
+ * frame also carries `runId`, and each frame an SSE `id`: a client
+ * whose connection drops follows the same run with
+ * `GET .../runs/{runId}/stream` and `Last-Event-ID`.
+ *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
 export function conversationsAddMessageStream(
@@ -118,6 +129,11 @@ async function $do(
   const headers = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "text/event-stream",
+    "Idempotency-Key": encodeSimple(
+      "Idempotency-Key",
+      payload["Idempotency-Key"],
+      { explode: false, charEncoding: "none" },
+    ),
   }));
 
   const securityInput = await extractSecurity(client._options.security);
@@ -196,8 +212,11 @@ async function $do(
         }),
       ),
     ),
-    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr(
+      [400, 401, 403, 404, 409, 422, 424],
+      errors.ErrorResponse$inboundSchema,
+    ),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

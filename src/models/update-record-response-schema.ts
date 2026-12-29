@@ -30,6 +30,12 @@ export type UpdateRecordResponseSchemaRecord = {
   externalRevisionId?: string | null | undefined;
   externalRootGroupId?: string | null | undefined;
   recordGroupId?: string | null | undefined;
+  /**
+   * The top-most record group of the record's chain, or `null` when the caller may not read it.
+   *
+   * @remarks
+   */
+  rootRecordGroupId?: string | null | undefined;
   version?: number | null | undefined;
   connectorName?: string | null | undefined;
   mimeType?: string | null | undefined;
@@ -39,6 +45,9 @@ export type UpdateRecordResponseSchemaRecord = {
   sourceLastModifiedTimestamp?: number | null | undefined;
   isDeleted?: boolean | null | undefined;
   isArchived?: boolean | null | undefined;
+  /**
+   * True when the last indexing sent the whole document to OCR (a scanned file); pages OCR could not read are named in indexingNote. False for a document read from its text layer, including one with a few pages read by OCR, after a re-index that read the text layer, and on a new record before it is first indexed. Null or absent on a record stored without the field.
+   */
   isVLMOcrProcessed?: boolean | null | undefined;
   deletedByUserId?: string | null | undefined;
   /**
@@ -87,6 +96,9 @@ export type UpdateRecordResponseSchemaRecord = {
   isShared?: boolean | null | undefined;
   isDependentNode?: boolean | null | undefined;
   parentNodeId?: string | null | undefined;
+  /**
+   * True when the record's link in its source system must not be shown or opened (for example a storage console link or a local path). The response still carries webUrl; a client that honours this flag shows no external link for the record (where PipesHub can show the record itself, the client may offer that instead). Absent or false: the link may be shown.
+   */
   hideWeburl?: boolean | null | undefined;
   isInternal?: boolean | null | undefined;
   md5Checksum?: string | null | undefined;
@@ -127,6 +139,14 @@ export type UpdateRecordResponseSchemaRecord = {
    * connected app with a limit, only records inside it. Absent when there are none.
    */
   linkedRecords?: Array<SemanticSearchLinkedRecord> | undefined;
+  /**
+   * On `records` entries only: what the record's own source metadata says of it, one fact per
+   *
+   * @remarks
+   * line, as the assistant reads it in the record's header (for example its status or the
+   * version number its source gives it). Read from this record alone. Absent when there is none.
+   */
+  headerDetails?: Array<string> | undefined;
   /**
    * Record ID.
    */
@@ -212,6 +232,7 @@ export const UpdateRecordResponseSchemaRecord$inboundSchema: z.ZodMiniType<
     externalRevisionId: z.optional(z.nullable(types.string())),
     externalRootGroupId: z.optional(z.nullable(types.string())),
     recordGroupId: z.optional(z.nullable(types.string())),
+    rootRecordGroupId: z.optional(z.nullable(types.string())),
     version: z.optional(z.nullable(types.number())),
     connectorName: z.optional(z.nullable(types.string())),
     mimeType: z.optional(z.nullable(types.string())),
@@ -260,6 +281,7 @@ export const UpdateRecordResponseSchemaRecord$inboundSchema: z.ZodMiniType<
     linkedRecords: types.optional(
       z.array(SemanticSearchLinkedRecord$inboundSchema),
     ),
+    headerDetails: types.optional(z.array(types.string())),
     id: types.optional(types.string()),
     _key: types.optional(types.string()),
     _id: types.optional(types.string()),

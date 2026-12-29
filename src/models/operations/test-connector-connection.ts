@@ -14,6 +14,14 @@ export type TestConnectorConnectionRequestBody = {
    */
   auth: { [k: string]: any };
   /**
+   * The auth type the form was filled for, when the connector offers several
+   *
+   * @remarks
+   * (for example `KEY_PAIR` for Snowflake); `auth` then holds only that type's fields.
+   * When editing an instance, its saved auth type is kept.
+   */
+  authType?: string | undefined;
+  /**
    * Instance being edited; its saved auth values fill in fields left out.
    *
    * @remarks
@@ -35,7 +43,7 @@ export type TestConnectorConnectionRequest = {
 };
 
 /**
- * Check ran; see <code>success</code>
+ * Check ran; see `success`
  */
 export type TestConnectorConnectionResponse = {
   /**
@@ -51,6 +59,7 @@ export type TestConnectorConnectionResponse = {
 /** @internal */
 export type TestConnectorConnectionRequestBody$Outbound = {
   auth: { [k: string]: any };
+  authType?: string | undefined;
   connectorId?: string | undefined;
 };
 
@@ -60,6 +69,7 @@ export const TestConnectorConnectionRequestBody$outboundSchema: z.ZodMiniType<
   TestConnectorConnectionRequestBody
 > = z.object({
   auth: z.record(z.string(), z.any()),
+  authType: z.optional(z.string()),
   connectorId: z.optional(z.string()),
 });
 

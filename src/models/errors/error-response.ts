@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod/v4-mini";
+import * as types from "../../types/primitives.js";
 import * as models from "../index.js";
 import { PipeshubError } from "./pipeshub-error.js";
 
@@ -15,6 +16,14 @@ import { PipeshubError } from "./pipeshub-error.js";
  * `HTTP_UNAUTHORIZED`, `HTTP_NOT_FOUND`, `VALIDATION_ERROR`, `INTERNAL_ERROR`).
  */
 export type ErrorResponseData = {
+  /**
+   * Present only when a source the caller can reach is syncing or updating permissions, or the check of what the
+   *
+   * @remarks
+   * caller may read could not be made, so results may be incomplete. Codes only; the client words them. A notice
+   * names only a connector the caller can already see, never a record, container or person.
+   */
+  accessNotices?: Array<models.AccessNotices> | undefined;
   error: models.ErrorResponseError;
 };
 
@@ -27,6 +36,14 @@ export type ErrorResponseData = {
  * `HTTP_UNAUTHORIZED`, `HTTP_NOT_FOUND`, `VALIDATION_ERROR`, `INTERNAL_ERROR`).
  */
 export class ErrorResponse extends PipeshubError {
+  /**
+   * Present only when a source the caller can reach is syncing or updating permissions, or the check of what the
+   *
+   * @remarks
+   * caller may read could not be made, so results may be incomplete. Codes only; the client words them. A notice
+   * names only a connector the caller can already see, never a record, container or person.
+   */
+  accessNotices?: Array<models.AccessNotices> | undefined;
   error: models.ErrorResponseError;
 
   /** The original data that was passed to this error instance. */
@@ -40,6 +57,7 @@ export class ErrorResponse extends PipeshubError {
       || `API error occurred: ${JSON.stringify(err)}`;
     super(message, httpMeta);
     this.data$ = err;
+    if (err.accessNotices != null) this.accessNotices = err.accessNotices;
     this.error = err.error;
 
     this.name = "ErrorResponse";
@@ -52,6 +70,7 @@ export const ErrorResponse$inboundSchema: z.ZodMiniType<
   unknown
 > = z.pipe(
   z.object({
+    accessNotices: types.optional(z.array(models.AccessNotices$inboundSchema)),
     error: z.lazy(() => models.ErrorResponseError$inboundSchema),
     request$: z.custom<Request>(x => x instanceof Request),
     response$: z.custom<Response>(x => x instanceof Response),

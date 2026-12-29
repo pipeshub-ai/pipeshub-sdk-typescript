@@ -36,7 +36,7 @@ import { Result } from "../types/fp.js";
  *
  * Each entry includes the token type (`access` or `refresh`), the user the token was issued for (omitted for client-credentials access tokens), the granted scopes, the issuance and expiry timestamps, and the revocation flag. Each type is capped at 100 most-recent rows server-side (`listTokensForApp` in `oauth_token.service.ts`); revoked and expired tokens are excluded.
  *
- * Creator-only.
+ * The creator or an org admin.
  *
  * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
@@ -47,9 +47,8 @@ export function oAuthAppsListOAuthAppTokens(
 ): APIPromise<
   Result<
     models.OAuthAppTokensListResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -75,9 +74,8 @@ async function $do(
   [
     Result<
       models.OAuthAppTokensListResponse,
-      | errors.ApplicationJsonErrorResponse
-      | errors.OAuthClientManagementRateLimitError
       | errors.ErrorResponse
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -165,9 +163,8 @@ async function $do(
 
   const [result] = await M.match<
     models.OAuthAppTokensListResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -178,11 +175,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.OAuthAppTokensListResponse$inboundSchema),
-    M.jsonErr(
-      [400, 401, 403, 404],
-      errors.ApplicationJsonErrorResponse$inboundSchema,
-    ),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

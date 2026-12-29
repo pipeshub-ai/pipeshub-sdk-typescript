@@ -16,7 +16,8 @@ import * as models from "../index.js";
  *
  * @remarks
  * `shared` — explicit share grant list (`isShared` + `sharedWith`). Includes agent
- * conversations shared with the caller; those rows carry `agentKey`.
+ * conversations shared with the caller; those rows carry `agentKey`. Chats in a project
+ * are left out unless `search` or `projectId` is given (see the description above).
  * Defaults to `owned` when omitted.
  */
 export const QueryParamSource = {
@@ -28,7 +29,8 @@ export const QueryParamSource = {
  *
  * @remarks
  * `shared` — explicit share grant list (`isShared` + `sharedWith`). Includes agent
- * conversations shared with the caller; those rows carry `agentKey`.
+ * conversations shared with the caller; those rows carry `agentKey`. Chats in a project
+ * are left out unless `search` or `projectId` is given (see the description above).
  * Defaults to `owned` when omitted.
  */
 export type QueryParamSource = ClosedEnum<typeof QueryParamSource>;
@@ -90,7 +92,8 @@ export type GetAllConversationsRequest = {
    *
    * @remarks
    * `shared` — explicit share grant list (`isShared` + `sharedWith`). Includes agent
-   * conversations shared with the caller; those rows carry `agentKey`.
+   * conversations shared with the caller; those rows carry `agentKey`. Chats in a project
+   * are left out unless `search` or `projectId` is given (see the description above).
    * Defaults to `owned` when omitted.
    */
   source?: QueryParamSource | undefined;
@@ -117,10 +120,18 @@ export type GetAllConversationsRequest = {
   sortOrder?: GetAllConversationsSortOrderEnum | undefined;
   /**
    * When set, restricts results to that conversation ID (if visible under the chosen `source`).
+   *
+   * @remarks
+   * With `search`, that conversation is listed when it matches.
    */
   conversationId?: string | undefined;
   /**
-   * Case-insensitive match on title and message content (max 1000 characters).
+   * Case-insensitive match (max 1000 characters) on the title of every listed conversation, and
+   *
+   * @remarks
+   * on message content only in the caller's own conversations: their own questions and answers,
+   * never tool output. A conversation shared with the caller or visible through a project
+   * matches by title alone.
    */
   search?: string | undefined;
   /**
@@ -173,6 +184,9 @@ export type GetAllConversationsSourceResponse = OpenEnum<
 export type GetAllConversationsPagination = {
   page?: number | undefined;
   limit?: number | undefined;
+  /**
+   * Matches, counted up to 1,000. `hasNextPage` is exact past that.
+   */
   totalCount?: number | undefined;
   totalPages?: number | undefined;
   hasNextPage?: boolean | undefined;

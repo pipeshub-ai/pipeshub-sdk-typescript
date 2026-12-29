@@ -31,10 +31,11 @@ import { Result } from "../types/fp.js";
  * List OAuth configurations
  *
  * @remarks
- * List the saved OAuth apps of every connector type in the organization.<br><br>
+ * List the saved OAuth apps of every connector type in the organization.
+ *
  * Every caller, admin or not, gets the same essential fields (ID, name, connector type, app
  * metadata, timestamps). Credentials are never included; an admin reads them per app with
- * <code>GET /oauth/{connectorType}/{configId}</code>.
+ * `GET /oauth/{connectorType}/{configId}`.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */

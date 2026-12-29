@@ -14,6 +14,9 @@ let value: AgentDeleteResponse = {
     tools: 0,
     knowledge: 0,
     edges: 0,
+    toolsetCredentials: 0,
+    mcpCredentials: 0,
+    apiToolsetCredentials: 0,
   },
 };
 ```

@@ -30,7 +30,7 @@ import { Result } from "../types/fp.js";
  * @remarks
  * Returns the OAuth scopes the signed-in user is permitted to register on new or updated apps, grouped by category. Use this to populate scope-picker UIs and to validate `allowedScopes` client-side before submitting to `createOAuthApp` / `updateOAuthApp`.
  *
- * The result is role-aware. Org admins (members of an admin user group) receive every registered scope; everyone else is filtered to exclude admin-only scopes: `org:write`, `org:admin`, `user:invite`, `user:delete`, `usergroup:write`, `team:write`, `config:write`, `crawl:write`, `crawl:delete`.
+ * The result is role-aware. Org admins (members of an admin user group) receive every registered scope; everyone else is filtered to exclude admin-only scopes: `org:write`, `org:admin`, `user:invite`, `user:delete`, `usergroup:write`, `team:write`, `crawl:write`, `crawl:delete`. `config:write` is not offered to anyone: organization configuration changes only from an interactive session.
  *
  * Each key in the `scopes` map matches the `category` field on the `OAuthScopeInfo` entries it contains. A category may appear with an empty array when every scope it contains is restricted for the caller — treat empty buckets as "no permitted scopes in this group", not as a missing category.
  *
@@ -45,8 +45,7 @@ export function oAuthAppsListOAuthScopes(
   Result<
     models.OAuthScopesGroupedResponse,
     | errors.ErrorResponse
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -71,8 +70,7 @@ async function $do(
     Result<
       models.OAuthScopesGroupedResponse,
       | errors.ErrorResponse
-      | errors.ApplicationJsonErrorResponse
-      | errors.OAuthClientManagementRateLimitError
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -142,8 +140,7 @@ async function $do(
   const [result] = await M.match<
     models.OAuthScopesGroupedResponse,
     | errors.ErrorResponse
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -154,9 +151,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.OAuthScopesGroupedResponse$inboundSchema),
-    M.jsonErr(400, errors.ErrorResponse$inboundSchema),
-    M.jsonErr([401, 403], errors.ApplicationJsonErrorResponse$inboundSchema),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

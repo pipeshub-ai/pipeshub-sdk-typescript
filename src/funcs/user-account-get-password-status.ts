@@ -30,6 +30,8 @@ import { Result } from "../types/fp.js";
  * @remarks
  * Returns whether the authenticated user has a password set. Users who signed in only through SSO do not.
  *
+ * Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
+ *
  * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
 export function userAccountGetPasswordStatus(
@@ -142,7 +144,7 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, operations.GetPasswordStatusResponse$inboundSchema),
-    M.jsonErr(401, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([401, 403], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

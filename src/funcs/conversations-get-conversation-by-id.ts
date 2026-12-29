@@ -44,8 +44,9 @@ import { Result } from "../types/fp.js";
  *
  * - `page`: Page number (default: 1)
  * - `limit`: Messages per page (default: 20)
- * - `sortBy`: Sort field (default: createdAt)
- * - `sortOrder`: 'asc' or 'desc' (default: desc)
+ * - `sortBy`: `createdAt` (default) keeps the order the messages are
+ *   stored in; `messageType` or `content` sorts the page by that field
+ * - `sortOrder`: accepted, but it does not reorder the page
  *
  * **Access Control:**
  *

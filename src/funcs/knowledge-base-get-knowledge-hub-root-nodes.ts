@@ -66,6 +66,9 @@ import { Result } from "../types/fp.js";
  * - `counts` — adds a `counts` summary broken down by node type
  * - `breadcrumbs` — adds the breadcrumb trail (empty at root level)
  * - `permissions` — adds the caller's permission flags
+ * - `exactTotal` — counts every item, where `pagination.exactTotalAvailable`
+ *   says that is possible, instead of answering a quick count. If that takes too
+ *   long or a source is syncing, `pagination.totalCapped` is still `true`
  *
  * **A connected app with a limit**
  *
@@ -98,9 +101,9 @@ import { Result } from "../types/fp.js";
  *
  * **Request checking**
  *
- * This route has no request validator of its own; the query is passed on and
- * checked by the connector service. Query parameters not listed here are
- * ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
+ * The query is passed on and checked by the connector service. `kbIds` is
+ * refused with `400`: send collection ids in `connectorIds`. Other query
+ * parameters not listed here are ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
  * (or `page` below 1 or `limit` outside 1-200, or either sent more than once) is answered
  * `422`; a refused filter value is answered `400`.
  *
@@ -176,6 +179,7 @@ async function $do(
   const path = pathToFunc("/knowledgeBase/knowledge-hub/nodes")();
 
   const query = encodeFormQuery({
+    "authorIds": payload?.authorIds,
     "connectorIds": payload?.connectorIds,
     "createdAt": payload?.createdAt,
     "cursor": payload?.cursor,
@@ -183,6 +187,7 @@ async function $do(
     "include": payload?.include,
     "indexingStatus": payload?.indexingStatus,
     "limit": payload?.limit,
+    "modifierIds": payload?.modifierIds,
     "nodeTypes": payload?.nodeTypes,
     "onlyContainers": payload?.onlyContainers,
     "origins": payload?.origins,

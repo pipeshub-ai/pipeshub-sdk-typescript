@@ -32,17 +32,14 @@ import { Result } from "../types/fp.js";
  * Delete an agent conversation
  *
  * @remarks
- * Soft-deletes an agent conversation owned by the authenticated user.
+ * Deletes an agent conversation owned by the authenticated user and
+ * schedules the erasure of everything stored for it, as
+ * `DELETE /conversations/{conversationId}` does.
  *
  * The controller scopes the lookup by `_id`, `orgId`, `userId`, and
- * `agentKey`. If no matching writable conversation is found, the route is
- * intentionally a no-op and still returns HTTP 200 with `conversation: null`.
- *
- * This makes the operation idempotent:
- *
- * - deleting a nonexistent conversation returns success with `null`
- * - deleting through a different `agentKey` returns success with `null`
- * - deleting an already deleted conversation returns success with `null`
+ * `agentKey`. If no matching writable conversation is found, the route answers
+ * `404` (`CONVERSATION_NOT_FOUND`): a conversation that does not exist, belongs
+ * to a different `agentKey`, or was already deleted.
  *
  * **Artifacts:** before the conversation is marked deleted, every artifact
  * the caller created in it is deleted for good (every version and stored
@@ -193,8 +190,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.AgentConversationDeleteResponse$inboundSchema),
-    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 502], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

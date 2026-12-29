@@ -35,9 +35,16 @@ import { Result } from "../types/fp.js";
  * Returns an array of authentication steps, each containing:
  * - `order`: The step's position, 1, 2 or 3. Steps are returned in ascending order of the
  *   `order` they were saved with and renumbered from 1. A method removed in 1.0 is left out
- *   (`azureAd` reads as `microsoft`), a step left with no method is dropped, and when a
- *   removed method was left out `password` is added to the first step
+ *   (`azureAd` reads as `microsoft`), and so is `samlSso` while it is held
+ *   back; a step left with no method is dropped. When a method removed in 1.0 was left
+ *   out, `password` is added to the first step. A step that `samlSso` leaves with no other
+ *   method offers `password` in its place instead; one with another method left gets no
+ *   `password`
  * - `allowedMethods`: Array of methods allowed for that step
+ *
+ * `unavailableMethods` names the methods held back, so a settings page can leave them out: `samlSso`
+ * while the license does not cover SSO, or once the install has had more users than its license
+ * covers for over 14 days.
  *
  * **Example Response:**
  *
@@ -165,7 +172,7 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.AuthConfig$inboundSchema),
-    M.jsonErr([400, 403, 404], errors.ErrorResponse$inboundSchema),
+    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

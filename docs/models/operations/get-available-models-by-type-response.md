@@ -26,6 +26,7 @@ let value: GetAvailableModelsByTypeResponse = {
       isDefault: true,
       modelFriendlyName: "Reasoning model",
       defaultReasoningEffort: "low",
+      locality: "local",
     },
   ],
 };

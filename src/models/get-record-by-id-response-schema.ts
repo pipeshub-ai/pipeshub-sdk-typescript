@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod/v4-mini";
+import { remap as remap$ } from "../lib/primitives.js";
 import { safeParse } from "../lib/schemas.js";
 import * as openEnums from "../types/enums.js";
 import { OpenEnum } from "../types/enums.js";
@@ -29,12 +30,18 @@ import {
  * OPEN: an accessible parent, or a direct grant, is enough.
  * STRICT: every ancestor up to the connector must be accessible too.
  * RESTRICTED: strict, and a grant on the record itself is required.
+ * PARENT_AND_GRANT: the record must inherit from its parent, the
+ * parent must be accessible (by its own rule, which for example
+ * STRICT may consult its ancestors), and the record must carry its
+ * own grant. The rule adds no requirement of its own on the
+ * ancestors above the parent.
  * Absent on records written before the field existed; read as OPEN.
  */
 export const AccessRule = {
   Open: "OPEN",
   Strict: "STRICT",
   Restricted: "RESTRICTED",
+  ParentAndGrant: "PARENT_AND_GRANT",
 } as const;
 /**
  * How this record's own permissions combine with its ancestors'.
@@ -43,9 +50,38 @@ export const AccessRule = {
  * OPEN: an accessible parent, or a direct grant, is enough.
  * STRICT: every ancestor up to the connector must be accessible too.
  * RESTRICTED: strict, and a grant on the record itself is required.
+ * PARENT_AND_GRANT: the record must inherit from its parent, the
+ * parent must be accessible (by its own rule, which for example
+ * STRICT may consult its ancestors), and the record must carry its
+ * own grant. The rule adds no requirement of its own on the
+ * ancestors above the parent.
  * Absent on records written before the field existed; read as OPEN.
  */
 export type AccessRule = OpenEnum<typeof AccessRule>;
+
+/**
+ * How statedDocumentDate was stated: `user` through a person's session or
+ *
+ * @remarks
+ * personal access token, `app` through an app or service token.
+ */
+export const StatedDocumentDateVia = {
+  User: "user",
+  App: "app",
+} as const;
+/**
+ * How statedDocumentDate was stated: `user` through a person's session or
+ *
+ * @remarks
+ * personal access token, `app` through an app or service token.
+ */
+export type StatedDocumentDateVia = OpenEnum<typeof StatedDocumentDateVia>;
+
+export const UploaderKind = {
+  Person: "person",
+  ServiceAccount: "service_account",
+} as const;
+export type UploaderKind = OpenEnum<typeof UploaderKind>;
 
 export type FileRecord = {
   id: string;
@@ -71,11 +107,15 @@ export type FileRecord = {
    */
   webUrl?: string | null | undefined;
   /**
-   * The file's path in its source, which names every folder
+   * The file's path in its source. For a source whose access
    *
    * @remarks
-   * above it. `null` for a connected app whose limit does not
-   * cover the file's whole app or collection.
+   * is set on a whole container it is the stored path, which
+   * names every folder above the file; for a source whose
+   * access is set per item it lists only the folders of the
+   * caller's trail (see the record's description). `null` for
+   * a connected app whose limit does not cover the file's
+   * whole app or collection.
    */
   path?: string | null | undefined;
   /**
@@ -84,9 +124,103 @@ export type FileRecord = {
   localFsRelativePath?: string | null | undefined;
 };
 
-export type MailRecord = {};
+export type MailRecord = {
+  /**
+   * The record's id. Absent on some graph databases.
+   */
+  id?: string | undefined;
+  threadId?: string | undefined;
+  isParent?: boolean | undefined;
+  /**
+   * The mailbox's own time for the mail.
+   */
+  internalDate?: string | null | undefined;
+  subject?: string | null | undefined;
+  date?: string | null | undefined;
+  from?: string | null | undefined;
+  to?: Array<string> | null | undefined;
+  cc?: Array<string> | null | undefined;
+  /**
+   * As in the mailbox copy this record was synced from.
+   */
+  bcc?: Array<string> | null | undefined;
+  /**
+   * The mail's `Message-ID` header.
+   */
+  messageIdHeader?: string | null | undefined;
+  historyId?: string | null | undefined;
+  webUrl?: string | null | undefined;
+  labelIds?: Array<string> | null | undefined;
+  /**
+   * The thread position Outlook gives a mail.
+   */
+  conversationIndex?: string | null | undefined;
+};
 
-export type TicketRecord = {};
+export type TicketRecord = {
+  /**
+   * The record's id. Absent on some graph databases.
+   */
+  id?: string | undefined;
+  orgId?: string | undefined;
+  /**
+   * The normalised status, or the source's own word when none matches.
+   */
+  status?: string | null | undefined;
+  /**
+   * The status as the source names it.
+   */
+  sourceStatus?: string | null | undefined;
+  /**
+   * The kind of status, for example `done`. Null when no rule maps the status.
+   */
+  stateCategory?: string | null | undefined;
+  priority?: string | null | undefined;
+  type?: string | null | undefined;
+  deliveryStatus?: string | null | undefined;
+  assignee?: string | null | undefined;
+  assigneeEmail?: string | null | undefined;
+  /**
+   * The assignees' ids in the source.
+   */
+  assigneeSourceId?: Array<string> | null | undefined;
+  reporterName?: string | null | undefined;
+  reporterEmail?: string | null | undefined;
+  /**
+   * The reporter's id in the source.
+   */
+  reporterSourceId?: string | null | undefined;
+  creatorName?: string | null | undefined;
+  creatorEmail?: string | null | undefined;
+  /**
+   * The source hides people's emails, so the email fields hold the source's own ids instead.
+   */
+  isEmailHidden?: boolean | undefined;
+  /**
+   * Midnight UTC of the due date (epoch ms).
+   */
+  dueDateTimestamp?: number | null | undefined;
+  /**
+   * When it was resolved or closed (epoch ms). Null while open.
+   */
+  resolvedAtTimestamp?: number | null | undefined;
+  assigneeSourceTimestamp?: number | null | undefined;
+  creatorSourceTimestamp?: number | null | undefined;
+  reporterSourceTimestamp?: number | null | undefined;
+  labels?: Array<string> | null | undefined;
+  milestone?: string | null | undefined;
+  fixVersions?: Array<string> | null | undefined;
+  components?: Array<string> | null | undefined;
+  /**
+   * The names of its sprints or iterations.
+   */
+  iterations?: Array<string> | null | undefined;
+  /**
+   * The source ids of `iterations`, in the same order.
+   */
+  iterationIds?: Array<string> | null | undefined;
+  storyPoints?: number | null | undefined;
+};
 
 export type GetRecordByIdResponseSchemaRecord = {
   id: string;
@@ -114,6 +248,11 @@ export type GetRecordByIdResponseSchemaRecord = {
    * OPEN: an accessible parent, or a direct grant, is enough.
    * STRICT: every ancestor up to the connector must be accessible too.
    * RESTRICTED: strict, and a grant on the record itself is required.
+   * PARENT_AND_GRANT: the record must inherit from its parent, the
+   * parent must be accessible (by its own rule, which for example
+   * STRICT may consult its ancestors), and the record must carry its
+   * own grant. The rule adds no requirement of its own on the
+   * ancestors above the parent.
    * Absent on records written before the field existed; read as OPEN.
    */
   accessRule?: AccessRule | undefined;
@@ -160,6 +299,33 @@ export type GetRecordByIdResponseSchemaRecord = {
    * values (`upload` or `file`).
    */
   uploadSourceTimestampOrigin?: string | undefined;
+  /**
+   * When the source system saved the content version this record holds: a
+   *
+   * @remarks
+   * file version, a revision, a commit, or an object's content write, in
+   * epoch milliseconds. Present only while it is known for the content the
+   * record holds now; absent when the source keeps no such time or it has not
+   * been read yet for this content.
+   */
+  sourceVersionTimestamp?: number | null | undefined;
+  /**
+   * Knowledge-base uploads only: a calendar day the uploader stated for the
+   *
+   * @remarks
+   * document, as YYYY-MM-DD. Stored as the epoch milliseconds of 00:00 UTC of
+   * that day and formatted here in UTC, so it is the same day in every time
+   * zone. A statement, not a time the source recorded. Absent when no date was
+   * stated.
+   */
+  statedDocumentDate?: Date | null | undefined;
+  /**
+   * How statedDocumentDate was stated: `user` through a person's session or
+   *
+   * @remarks
+   * personal access token, `app` through an app or service token.
+   */
+  statedDocumentDateVia?: StatedDocumentDateVia | null | undefined;
   connectorId: string;
   /**
    * Name of the source connector. Mirrors the values of the backend
@@ -195,6 +361,8 @@ export type GetRecordByIdResponseSchemaRecord = {
    * - SHAREPOINT_DOCUMENT_LIBRARY: SharePoint document library
    * - LINK: Web link / bookmark
    * - PROJECT: Project entity (e.g. Jira project)
+   * - RELEASE: A release (Jira version, GitHub or GitLab milestone)
+   * - ITERATION: An iteration (Jira sprint, GitLab iteration, Linear cycle)
    * - PULL_REQUEST: Source-control pull request
    * - MEETING: Meeting record (e.g. Zoom)
    * - PRODUCT: Product entity (CRM)
@@ -276,6 +444,17 @@ export type GetRecordByIdResponseSchemaRecord = {
   hasIndexedCopy?: boolean | undefined;
   extractionStatus: string;
   reason?: string | null | undefined;
+  /**
+   * A note on how a COMPLETED record was indexed. The record completed
+   *
+   * @remarks
+   * successfully, but the note can say that some of its content was
+   * left out of the index: for example, that only the first and last
+   * part of a large text file is indexed. Unlike `reason`, it never
+   * reports a failure or a skipped stage. Absent or null when there is
+   * nothing to note.
+   */
+  indexingNote?: string | null | undefined;
   isDeleted: boolean;
   isArchived: boolean;
   deletedByUserId?: string | null | undefined;
@@ -289,6 +468,9 @@ export type GetRecordByIdResponseSchemaRecord = {
    */
   restoredAtTimestamp?: number | null | undefined;
   isDirty?: boolean | null | undefined;
+  /**
+   * True when the last indexing sent the whole document to OCR (a scanned file); pages OCR could not read are named in indexingNote. False for a document read from its text layer, including one with a few pages read by OCR, after a re-index that read the text layer, and on a new record before it is first indexed. Null or absent on a record stored without the field.
+   */
   isVLMOcrProcessed: boolean | null;
   mimeType: string | null;
   sizeInBytes: number | null;
@@ -309,19 +491,73 @@ export type GetRecordByIdResponseSchemaRecord = {
    * were introduced.
    */
   contentRev?: string | null | undefined;
+  /**
+   * Whether the page or document is live at its source: `current`,
+   *
+   * @remarks
+   * `draft` or `archived`. Null or absent when the source has not
+   * stated it; that does not mean `current`.
+   */
+  contentState?: string | null | undefined;
+  /**
+   * Outcome of the latest "parse now" request for the record:
+   *
+   * @remarks
+   * QUEUED, IN_PROGRESS, STORED, FAILED, EMPTY, PASSWORD_PROTECTED,
+   * FILE_TYPE_NOT_SUPPORTED or NEEDS_MULTIMODAL. STORED means the
+   * parsed content is readable for the revision in parseNowRev.
+   * Absent on records never asked for with parse now.
+   */
+  parseNowStatus?: string | null | undefined;
+  /**
+   * The contentRev that parseNowStatus applies to.
+   */
+  parseNowRev?: string | null | undefined;
+  /**
+   * Why, for a parseNowStatus other than STORED.
+   */
+  parseNowReason?: string | null | undefined;
+  /**
+   * When parseNowStatus was written, in epoch milliseconds (UTC).
+   */
+  parseNowAt?: number | null | undefined;
   summaryDocumentId?: string | null | undefined;
   storageDocumentId?: string | null | undefined;
+  /**
+   * Who uploaded a chat attachment.
+   */
+  uploaderUserId?: string | null | undefined;
+  uploaderKind?: UploaderKind | null | undefined;
+  /**
+   * The service-account agent a chat attachment was uploaded for.
+   */
+  uploaderAgentKey?: string | null | undefined;
+  /**
+   * The conversation a chat attachment was uploaded to.
+   */
+  uploadConversationId?: string | null | undefined;
+  /**
+   * A chat attachment no message has carried yet.
+   */
+  awaitingSend?: boolean | null | undefined;
   webUrl: string | null;
   previewRenderable?: boolean | null | undefined;
   isShared?: boolean | null | undefined;
   isDependentNode?: boolean | null | undefined;
   parentNodeId?: string | null | undefined;
+  /**
+   * True when the record's link in its source system must not be shown or opened (for example a storage console link or a local path). The response still carries webUrl; a client that honours this flag shows no external link for the record (where PipesHub can show the record itself, the client may offer that instead). Absent or false: the link may be shown.
+   */
   hideWeburl?: boolean | null | undefined;
   isInternal?: boolean | null | undefined;
   /**
    * True for placeholder/stub records standing in for an out-of-scope ancestor (rendered read-only, no content actions; excluded from search and indexing).
    */
   isPlaceholder?: boolean | null | undefined;
+  /**
+   * Fields an edition read of the item at its source, by the edition's own keys; absent when it read none.
+   */
+  editionFields?: { [k: string]: any } | null | undefined;
   fileRecord: FileRecord | null;
   mailRecord: MailRecord | null;
   ticketRecord: TicketRecord | null;
@@ -403,6 +639,32 @@ export type GetRecordByIdResponseSchemaPermission = {
  *
  * @remarks
  *
+ * Record fields respect folder visibility: a record names only the
+ * folders the caller may read, and nothing in it depends on a folder the
+ * caller cannot open. `parentNodeId` (with its source id
+ * `externalParentId`) is the last folder of the caller's trail to the
+ * record, as Location shows it, or `null` when the trail has none.
+ * `recordGroupId` (with `externalGroupId`), `rootRecordGroupId`,
+ * `knowledgeBase` and `folder` are `null` when the caller may not read
+ * that node. Every one of these fields is present, `null` when not
+ * answered. For a source whose access is set per item,
+ * `fileRecord.path` lists the readable folders of the caller's trail,
+ * as Location shows them (`/` when there are none, `null` when the
+ * trail does not reach the top or the source stores no path, as Google
+ * Drive does); a source whose access is set on a whole container (a
+ * bucket, a repository, a collection) returns the path as stored.
+ * `webUrl` is the source's link only for a source whose links name the
+ * item alone (for example Box, Google Drive, Confluence, Jira, Slack) or
+ * whose access is set on a whole container; for any other source
+ * (OneDrive, SharePoint Online, Dropbox among them) it is the record's
+ * own page (`/record/{recordId}`) and `hideWeburl` is `true`; a record
+ * that stores no source link has `webUrl` `null` there, still with
+ * `hideWeburl` `true`. When access cannot be checked, the parent
+ * fields are `null`, and so is `fileRecord.path` for a source whose
+ * access is set per item; a source whose access is set on a whole
+ * container keeps its stored path, as its path never depends on the
+ * caller's access.
+ *
  * For a connected app with a limit, a collection or folder the limit
  * leaves out is not named: `knowledgeBase` and `folder` are `null` for
  * it, as are the record's own `recordGroupId` (with `externalGroupId`),
@@ -411,6 +673,14 @@ export type GetRecordByIdResponseSchemaPermission = {
  * check it by, unless the limit covers the record's whole app.
  * `fileRecord.path` is `null` unless the limit covers the whole app or
  * collection; `webUrl` is kept.
+ *
+ * For a file made in a chat (`recordType` `ARTIFACT`) of which the
+ * caller may open only an older version, `record` describes the newest
+ * version they may open: `version`, `sizeInBytes`, `mimeType`,
+ * `updatedAtTimestamp` and `sourceLastModifiedTimestamp` are that
+ * version's (`sizeInBytes` and `mimeType` are `null` when not known),
+ * and fields that describe a later version's content or processing are
+ * absent.
  */
 export type GetRecordByIdResponseSchema = {
   record: GetRecordByIdResponseSchemaRecord;
@@ -431,6 +701,16 @@ export type GetRecordByIdResponseSchema = {
 /** @internal */
 export const AccessRule$inboundSchema: z.ZodMiniType<AccessRule, unknown> =
   openEnums.inboundSchema(AccessRule);
+
+/** @internal */
+export const StatedDocumentDateVia$inboundSchema: z.ZodMiniType<
+  StatedDocumentDateVia,
+  unknown
+> = openEnums.inboundSchema(StatedDocumentDateVia);
+
+/** @internal */
+export const UploaderKind$inboundSchema: z.ZodMiniType<UploaderKind, unknown> =
+  openEnums.inboundSchema(UploaderKind);
 
 /** @internal */
 export const FileRecord$inboundSchema: z.ZodMiniType<FileRecord, unknown> = z
@@ -466,7 +746,23 @@ export function fileRecordFromJSON(
 
 /** @internal */
 export const MailRecord$inboundSchema: z.ZodMiniType<MailRecord, unknown> = z
-  .object({});
+  .object({
+    id: types.optional(types.string()),
+    threadId: types.optional(types.string()),
+    isParent: types.optional(types.boolean()),
+    internalDate: z.optional(z.nullable(types.string())),
+    subject: z.optional(z.nullable(types.string())),
+    date: z.optional(z.nullable(types.string())),
+    from: z.optional(z.nullable(types.string())),
+    to: z.optional(z.nullable(z.array(types.string()))),
+    cc: z.optional(z.nullable(z.array(types.string()))),
+    bcc: z.optional(z.nullable(z.array(types.string()))),
+    messageIdHeader: z.optional(z.nullable(types.string())),
+    historyId: z.optional(z.nullable(types.string())),
+    webUrl: z.optional(z.nullable(types.string())),
+    labelIds: z.optional(z.nullable(z.array(types.string()))),
+    conversationIndex: z.optional(z.nullable(types.string())),
+  });
 
 export function mailRecordFromJSON(
   jsonString: string,
@@ -480,7 +776,46 @@ export function mailRecordFromJSON(
 
 /** @internal */
 export const TicketRecord$inboundSchema: z.ZodMiniType<TicketRecord, unknown> =
-  z.object({});
+  z.pipe(
+    z.object({
+      id: types.optional(types.string()),
+      orgId: types.optional(types.string()),
+      status: z.optional(z.nullable(types.string())),
+      sourceStatus: z.optional(z.nullable(types.string())),
+      stateCategory: z.optional(z.nullable(types.string())),
+      priority: z.optional(z.nullable(types.string())),
+      type: z.optional(z.nullable(types.string())),
+      deliveryStatus: z.optional(z.nullable(types.string())),
+      assignee: z.optional(z.nullable(types.string())),
+      assigneeEmail: z.optional(z.nullable(types.string())),
+      assignee_source_id: z.optional(z.nullable(z.array(types.string()))),
+      reporterName: z.optional(z.nullable(types.string())),
+      reporterEmail: z.optional(z.nullable(types.string())),
+      reporter_source_id: z.optional(z.nullable(types.string())),
+      creatorName: z.optional(z.nullable(types.string())),
+      creatorEmail: z.optional(z.nullable(types.string())),
+      is_email_hidden: types.optional(types.boolean()),
+      dueDateTimestamp: z.optional(z.nullable(types.number())),
+      resolvedAtTimestamp: z.optional(z.nullable(types.number())),
+      assigneeSourceTimestamp: z.optional(z.nullable(types.number())),
+      creatorSourceTimestamp: z.optional(z.nullable(types.number())),
+      reporterSourceTimestamp: z.optional(z.nullable(types.number())),
+      labels: z.optional(z.nullable(z.array(types.string()))),
+      milestone: z.optional(z.nullable(types.string())),
+      fixVersions: z.optional(z.nullable(z.array(types.string()))),
+      components: z.optional(z.nullable(z.array(types.string()))),
+      iterations: z.optional(z.nullable(z.array(types.string()))),
+      iterationIds: z.optional(z.nullable(z.array(types.string()))),
+      storyPoints: z.optional(z.nullable(types.number())),
+    }),
+    z.transform((v) => {
+      return remap$(v, {
+        "assignee_source_id": "assigneeSourceId",
+        "reporter_source_id": "reporterSourceId",
+        "is_email_hidden": "isEmailHidden",
+      });
+    }),
+  );
 
 export function ticketRecordFromJSON(
   jsonString: string,
@@ -513,6 +848,11 @@ export const GetRecordByIdResponseSchemaRecord$inboundSchema: z.ZodMiniType<
   uploadSourceCreatedAtTimestamp: z.optional(z.nullable(types.number())),
   uploadSourceLastModifiedTimestamp: z.optional(z.nullable(types.number())),
   uploadSourceTimestampOrigin: types.optional(types.string()),
+  sourceVersionTimestamp: z.optional(z.nullable(types.number())),
+  statedDocumentDate: z.optional(z.nullable(types.date())),
+  statedDocumentDateVia: z.optional(
+    z.nullable(StatedDocumentDateVia$inboundSchema),
+  ),
   connectorId: types.string(),
   connectorName: ConnectorNameEnum$inboundSchema,
   recordType: RecordTypeEnum$inboundSchema,
@@ -539,6 +879,7 @@ export const GetRecordByIdResponseSchemaRecord$inboundSchema: z.ZodMiniType<
   hasIndexedCopy: types.optional(types.boolean()),
   extractionStatus: types.string(),
   reason: z.optional(z.nullable(types.string())),
+  indexingNote: z.optional(z.nullable(types.string())),
   isDeleted: types.boolean(),
   isArchived: types.boolean(),
   deletedByUserId: z.optional(z.nullable(types.string())),
@@ -550,8 +891,18 @@ export const GetRecordByIdResponseSchemaRecord$inboundSchema: z.ZodMiniType<
   md5Checksum: z.optional(z.nullable(types.string())),
   virtualRecordId: z.optional(z.nullable(types.string())),
   contentRev: z.optional(z.nullable(types.string())),
+  contentState: z.optional(z.nullable(types.string())),
+  parseNowStatus: z.optional(z.nullable(types.string())),
+  parseNowRev: z.optional(z.nullable(types.string())),
+  parseNowReason: z.optional(z.nullable(types.string())),
+  parseNowAt: z.optional(z.nullable(types.number())),
   summaryDocumentId: z.optional(z.nullable(types.string())),
   storageDocumentId: z.optional(z.nullable(types.string())),
+  uploaderUserId: z.optional(z.nullable(types.string())),
+  uploaderKind: z.optional(z.nullable(UploaderKind$inboundSchema)),
+  uploaderAgentKey: z.optional(z.nullable(types.string())),
+  uploadConversationId: z.optional(z.nullable(types.string())),
+  awaitingSend: z.optional(z.nullable(types.boolean())),
   webUrl: types.nullable(types.string()),
   previewRenderable: z.optional(z.nullable(types.boolean())),
   isShared: z.optional(z.nullable(types.boolean())),
@@ -560,6 +911,7 @@ export const GetRecordByIdResponseSchemaRecord$inboundSchema: z.ZodMiniType<
   hideWeburl: z.optional(z.nullable(types.boolean())),
   isInternal: z.optional(z.nullable(types.boolean())),
   isPlaceholder: z.optional(z.nullable(types.boolean())),
+  editionFields: z.optional(z.nullable(z.record(z.string(), z.any()))),
   fileRecord: types.nullable(z.lazy(() => FileRecord$inboundSchema)),
   mailRecord: types.nullable(z.lazy(() => MailRecord$inboundSchema)),
   ticketRecord: types.nullable(z.lazy(() => TicketRecord$inboundSchema)),

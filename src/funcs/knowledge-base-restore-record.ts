@@ -32,29 +32,14 @@ import { Result } from "../types/fp.js";
  * Restore a deleted record
  *
  * @remarks
- * Bring a record back from the trash, together with everything deleted in the
- * same action: a folder comes back with its contents, a file with its
- * attachments, a multi-select delete with every item it removed.
- *
- * Needs "Move Deleted Records to the Trash" on in Labs.
- *
- * **Required permission:** the role the delete needed. A single file needs
- * OWNER, WRITER or FILEORGANIZER on its collection; a folder or several items
- * need OWNER or WRITER.
- *
- * **Names:** an item whose name another item next to it now uses comes back
- * as "name (restored)" (a file keeps its extension: "report (restored).pdf").
- *
- * **Search:** restored files are indexed again, so they return to search and
- * chat once indexing finishes. `reindexPending` lists any that could not be
- * queued; reindex those by hand. A file that is back but whose indexing never
- * started is queued again when it is restored again, and the indexing service
- * queues it on its own after about an hour.
- *
- * A record that is not in the trash answers 200 with nothing restored.
- * The query string and any request body are ignored.
+ * Deleting from a collection is permanent, so there is nothing to restore: this
+ * always answers `403`, whatever the record. Kept so existing clients get a clear
+ * answer; the `200` response below is no longer sent. A record from a connected app
+ * returns at the next sync once its source has it again.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
+ *
+ * @deprecated method: This will be removed in a future release, please migrate away from it as soon as possible.
  */
 export function knowledgeBaseRestoreRecord(
   client: PipeshubCore,

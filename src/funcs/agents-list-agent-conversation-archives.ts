@@ -34,7 +34,8 @@ import { Result } from "../types/fp.js";
  * @remarks
  * Paginated list of the caller's archived conversations for the given agent
  * key. The `agentKey` is matched against the stored conversations only; the
- * agent itself is not looked up.
+ * agent itself is not looked up. On rows the caller does not own, `sharedWith`
+ * is left out.
  *
  * The query is strict: a parameter not listed here is refused with `400`
  * (`VALIDATION_ERROR` on `query`, "These fields aren't accepted here").

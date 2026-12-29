@@ -23,6 +23,18 @@ export const OptionSourceType = {
  */
 export type OptionSourceType = OpenEnum<typeof OptionSourceType>;
 
+/**
+ * Folder path fields only. `windows` (file shares): `\` and `/` both separate folders and names match whatever their case. `posix` (object stores): names are matched as stored. Absent on other fields.
+ */
+export const PathStyle = {
+  Posix: "posix",
+  Windows: "windows",
+} as const;
+/**
+ * Folder path fields only. `windows` (file shares): `\` and `/` both separate folders and names match whatever their case. `posix` (object stores): names are matched as stored. Absent on other fields.
+ */
+export type PathStyle = OpenEnum<typeof PathStyle>;
+
 export type ConnectorFilterField = {
   /**
    * Filter key: the key in `filters.<sync|indexing>.values`
@@ -43,6 +55,14 @@ export type ConnectorFilterField = {
    */
   optionSourceType?: OptionSourceType | undefined;
   options?: Array<any> | undefined;
+  /**
+   * Folder path fields only. `windows` (file shares): `\` and `/` both separate folders and names match whatever their case. `posix` (object stores): names are matched as stored. Absent on other fields.
+   */
+  pathStyle?: PathStyle | undefined;
+  /**
+   * Folder path fields only. Present and true when the connector reads `*`, `?` and `**` in folder values. Absent otherwise.
+   */
+  folderWildcards?: boolean | undefined;
 };
 
 /** @internal */
@@ -50,6 +70,10 @@ export const OptionSourceType$inboundSchema: z.ZodMiniType<
   OptionSourceType,
   unknown
 > = openEnums.inboundSchema(OptionSourceType);
+
+/** @internal */
+export const PathStyle$inboundSchema: z.ZodMiniType<PathStyle, unknown> =
+  openEnums.inboundSchema(PathStyle);
 
 /** @internal */
 export const ConnectorFilterField$inboundSchema: z.ZodMiniType<
@@ -69,6 +93,8 @@ export const ConnectorFilterField$inboundSchema: z.ZodMiniType<
   operators: types.optional(z.array(types.string())),
   optionSourceType: types.optional(OptionSourceType$inboundSchema),
   options: types.optional(z.array(z.any())),
+  pathStyle: types.optional(PathStyle$inboundSchema),
+  folderWildcards: types.optional(types.boolean()),
 });
 
 export function connectorFilterFieldFromJSON(

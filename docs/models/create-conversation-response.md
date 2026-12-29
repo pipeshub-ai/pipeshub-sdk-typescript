@@ -13,6 +13,16 @@ import { CreateConversationResponse } from "@pipeshub-ai/sdk/models";
 let value: CreateConversationResponse = {
   conversation: {
     title: "Q4 Financial Report Discussion",
+    messages: [
+      {
+        appliedFilters: {
+          createdAfter: "2025-03-31",
+          createdBefore: "2025-03-31",
+          modifiedAfter: "2025-03-31",
+          modifiedBefore: "2025-03-31",
+        },
+      },
+    ],
   },
   meta: {
     timestamp: new Date("2026-03-31T22:23:04.825Z"),

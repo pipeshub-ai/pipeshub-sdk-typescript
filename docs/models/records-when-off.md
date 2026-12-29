@@ -1,0 +1,25 @@
+# RecordsWhenOff
+
+What the connector's records do while it is off. `keep`: they stay searchable, with the
+access they had when it went off. `hide`: an admin turning it off hides them at once;
+credentials the source rejected keep them searchable for 24 hours, then hide them until
+someone signs in again; a connector turned off only to save its configuration keeps them
+searchable. Nothing is deleted either way. A new connector starts with `hide`; one created
+before this setting existed reads as `keep`.
+
+
+## Example Usage
+
+```typescript
+import { RecordsWhenOff } from "@pipeshub-ai/sdk/models";
+
+let value: RecordsWhenOff = "hide";
+
+// Open enum: unrecognized values are captured as Unrecognized<string>
+```
+
+## Values
+
+```typescript
+"keep" | "hide" | Unrecognized<string>
+```

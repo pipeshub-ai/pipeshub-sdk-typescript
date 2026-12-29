@@ -20,7 +20,7 @@ export type RegenerateOAuthAppSecretResponse = {
    */
   clientId: string;
   /**
-   * New client secret (store securely; previous secret is invalidated)
+   * New client secret (store securely; previous secret is invalidated and tokens issued under it are revoked)
    */
   clientSecret: string;
 };

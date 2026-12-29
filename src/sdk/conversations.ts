@@ -13,6 +13,7 @@ import { conversationsGetAllConversations } from "../funcs/conversations-get-all
 import { conversationsGetArchivedConversations } from "../funcs/conversations-get-archived-conversations.js";
 import { conversationsGetConversationById } from "../funcs/conversations-get-conversation-by-id.js";
 import { conversationsPinConversation } from "../funcs/conversations-pin-conversation.js";
+import { conversationsPurgeTemporaryConversation } from "../funcs/conversations-purge-temporary-conversation.js";
 import { conversationsRegenerateAnswer } from "../funcs/conversations-regenerate-answer.js";
 import { conversationsSearchArchivedConversations } from "../funcs/conversations-search-archived-conversations.js";
 import { conversationsStreamChat } from "../funcs/conversations-stream-chat.js";
@@ -49,9 +50,21 @@ export class Conversations extends ClientSDK {
    * Every failure after step 1 is persisted: the conversation ends with
    * status `Failed`, a `failReason`, and an `error` message, and the
    * response carries `X-Conversation-Id` so the caller can fetch it.
-   * A 4xx from the AI backend (for example no model configured) keeps
-   * its status and user-facing message; other failures return 500 with
-   * a generic message.
+   * A run that ends on an error answer (the model provider failed
+   * partway, or the run's spending limit stopped it) is saved exactly as
+   * the streaming route saves it, and is answered with that error's
+   * status, not a success: 400, 403 (no access
+   * to the selected model), 409 (a tool action needs an admin to
+   * reconcile it), 413, 422, 424, 429, 502 or 504. A 4xx carries the
+   * answer's words; a 5xx carries a generic message unless the words
+   * are on PipesHub's reader-safety allowlist (messages written for the
+   * reader), and the answer's words stay in the saved conversation. The scoped-token
+   * `/conversations/internal/` twin shares this handler and answers
+   * the same way. Any other 4xx from the AI backend (for example no model
+   * configured) keeps its status and user-facing message; any other 5xx
+   * is a 502 (501, 503 and 504 kept) with a generic message. A successful
+   * AI-service response with no answer, or an answer that could not be
+   * saved, is a 500.
    *
    * The response arrives only when the whole answer is ready, which can
    * take minutes for agent runs. Allow a generous client and proxy
@@ -96,7 +109,8 @@ export class Conversations extends ClientSDK {
    * 3. AI-backend events stream through (token chunks, tool calls,
    *    status, etc.).
    * 4. On success a single root `RUN_FINISHED` event is emitted carrying
-   *    the full persisted conversation in `result`.
+   *    the persisted conversation in `result`; the `frame` query
+   *    parameter says which of its rows.
    * 5. On failure a root `RUN_ERROR` event is emitted and the
    *    conversation is marked FAILED before the stream closes.
    *
@@ -114,9 +128,20 @@ export class Conversations extends ClientSDK {
    * the optional `tools` list restricts which tools the agent may
    * invoke for this turn. Outside agent modes the `tools` field is
    * ignored.
+   *
+   * **Routing (one request)**
+   *
+   * The server decides whether the durable agent harness or today's
+   * loop answers this turn, from the organization's rollout, the chat
+   * mode and the conversation's own record (a project's conversation
+   * stays on today's loop). Either way the answer streams on this
+   * response. On the durable harness, the first `conversation_created`
+   * frame also carries `runId`, and each frame an SSE `id`: a client
+   * whose connection drops follows the same run with
+   * `GET .../runs/{runId}/stream` and `Last-Event-ID`.
    */
   async streamChat(
-    request: models.ConversationStreamRequest,
+    request: operations.StreamChatRequest,
     options?: RequestOptions,
   ): Promise<EventStream<models.ConversationStreamSSEEvent>> {
     return unwrapAsync(conversationsStreamChat(
@@ -139,6 +164,12 @@ export class Conversations extends ClientSDK {
    * `shared` — conversations where you have recipient access
    * (`isShared` and your user appears in `sharedWith`), without the owner-only branch.
    * Defaults to `owned` when omitted. Each call returns one list; call twice if you need both.
+   *
+   * With `source=shared` and neither `search` nor `projectId`, chats in a project you can open are
+   * left out, including one shared with you by name (`conversationId` alone does not bring it back):
+   * `GET /projects/{projectId}/conversations` lists those. A chat shared with you by name in a
+   * project you cannot open is listed here. With `search` or `projectId`, or while Projects is
+   * turned off, nothing is left out and the list also includes chats shared to a project you can open.
    *
    * **Filtering:**
    *
@@ -177,7 +208,8 @@ export class Conversations extends ClientSDK {
    * This endpoint returns only conversations where `isArchived: true` and `archivedBy`
    * is set. Results include conversations the caller owns and those shared with them
    * (`isShared` and the caller listed in `sharedWith`). Deleted and agent
-   * conversations are never listed. Each item carries its `messages`.
+   * conversations are never listed. Each item carries its `messages`. On rows
+   * the caller does not own, `sharedWith` is left out.
    *
    * **Filtering and sorting:**
    *
@@ -212,9 +244,12 @@ export class Conversations extends ClientSDK {
    *
    * **Overview:**
    *
-   * Performs a case-insensitive substring match against conversation titles and message content
-   * across both assistant (`Conversation`) and agent (`AgentConversation`) archived collections.
+   * Performs a case-insensitive substring match against conversation titles, and against message
+   * content only in the caller's own conversations (their own questions and answers, never tool
+   * output), across both assistant (`Conversation`) and agent (`AgentConversation`) archived
+   * collections. A conversation shared with the caller matches by title alone.
    * Results are merged server-side and sorted by `lastActivityAt` descending.
+   * On rows the caller does not own, `sharedWith` is left out.
    *
    * **Search parameter:**
    *
@@ -265,8 +300,9 @@ export class Conversations extends ClientSDK {
    *
    * - `page`: Page number (default: 1)
    * - `limit`: Messages per page (default: 20)
-   * - `sortBy`: Sort field (default: createdAt)
-   * - `sortOrder`: 'asc' or 'desc' (default: desc)
+   * - `sortBy`: `createdAt` (default) keeps the order the messages are
+   *   stored in; `messageType` or `content` sorts the page by that field
+   * - `sortOrder`: accepted, but it does not reorder the page
    *
    * **Access Control:**
    *
@@ -293,16 +329,17 @@ export class Conversations extends ClientSDK {
    *
    * **Overview:**
    *
-   * Performs a soft delete by setting `isDeleted: true`. The conversation is
-   * removed from listings but preserved in the database. All citations
-   * referenced by messages in the conversation are also soft-deleted.
+   * Marks the conversation deleted (`isDeleted: true`) and, in the same
+   * transaction, schedules the erasure of everything stored for it: its
+   * running tasks are cancelled, then its messages, citations, artifacts
+   * and their files, workspace data and run journal content are erased
+   * within minutes. Nothing can be restored. The response is unchanged.
    *
    * **Permissions:**
    *
-   * Only the conversation's owner can delete it. The lookup also allows a
-   * user the conversation is shared with at `write` access, but it
-   * requires the caller to be the owner as well, so such a user is
-   * answered `404`.
+   * Only the conversation's owner (its initiator) can delete it. A share
+   * never grants deletion, whatever its `accessLevel`; anyone else gets
+   * `404` (`CONVERSATION_NOT_FOUND`).
    *
    * **Artifacts:** before the conversation is marked deleted, every artifact
    * the caller created in it is deleted for good (every version and stored
@@ -315,6 +352,36 @@ export class Conversations extends ClientSDK {
     options?: RequestOptions,
   ): Promise<operations.DeleteConversationByIdResponse> {
     return unwrapAsync(conversationsDeleteConversationById(
+      this,
+      request,
+      options,
+    ));
+  }
+
+  /**
+   * Purge a temporary conversation
+   *
+   * @remarks
+   * Hard-deletes a temporary chat the caller owns: the session, its
+   * messages, its citations, its artifacts and the files its messages
+   * carry. A file that another conversation, not deleted, still carries
+   * stays, and so does one that cannot be shown to be the caller's upload. A file uploaded
+   * but never sent is removed by a separate clean-up. A normal
+   * conversation answers `400`. Used when the user leaves a temporary
+   * chat. The request asks for an answer still being written to stop and
+   * waits a few seconds for it to end; if it does not, the chat is
+   * deleted all the same. It stops the answer to the last question, not
+   * an answer being regenerated: cancel that run before this request.
+   * If deleting a file fails, the
+   * request fails and the chat stays, so it can be sent again; a sweeper
+   * also deletes the chat after `expiresAt`, and tries again while a file
+   * fails.
+   */
+  async purgeTemporaryConversation(
+    request: operations.PurgeTemporaryConversationRequest,
+    options?: RequestOptions,
+  ): Promise<void> {
+    return unwrapAsync(conversationsPurgeTemporaryConversation(
       this,
       request,
       options,
@@ -345,9 +412,21 @@ export class Conversations extends ClientSDK {
    * Every failure after step 1 is persisted: the conversation ends with
    * status `Failed`, a `failReason`, and an `error` message, and the
    * response carries `X-Conversation-Id` so the caller can fetch it.
-   * A 4xx from the AI backend (for example no model configured) keeps
-   * its status and user-facing message; other failures return 500 with
-   * a generic message.
+   * A run that ends on an error answer (the model provider failed
+   * partway, or the run's spending limit stopped it) is saved exactly as
+   * the streaming route saves it, and is answered with that error's
+   * status, not a success: 400, 403 (no access
+   * to the selected model), 409 (a tool action needs an admin to
+   * reconcile it), 413, 422, 424, 429, 502 or 504. A 4xx carries the
+   * answer's words; a 5xx carries a generic message unless the words
+   * are on PipesHub's reader-safety allowlist (messages written for the
+   * reader), and the answer's words stay in the saved conversation. The scoped-token
+   * `/conversations/internal/` twin shares this handler and answers
+   * the same way. Any other 4xx from the AI backend (for example no model
+   * configured) keeps its status and user-facing message; any other 5xx
+   * is a 502 (501, 503 and 504 kept) with a generic message. A successful
+   * AI-service response with no answer, or an answer that could not be
+   * saved, is a 500.
    *
    * The response arrives only when the whole answer is ready, which can
    * take minutes for agent runs. Allow a generous client and proxy
@@ -379,6 +458,17 @@ export class Conversations extends ClientSDK {
    * `ConversationMessageStreamSSEEvent`; it is the same event set as
    * `/conversations/stream`, while the terminal result reflects an
    * existing conversation.
+   *
+   * **Routing (one request)**
+   *
+   * The server decides whether the durable agent harness or today's
+   * loop answers this turn, from the organization's rollout, the chat
+   * mode and the conversation's own record (a project's conversation
+   * stays on today's loop). Either way the answer streams on this
+   * response. On the durable harness, the first `conversation_created`
+   * frame also carries `runId`, and each frame an SSE `id`: a client
+   * whose connection drops follows the same run with
+   * `GET .../runs/{runId}/stream` and `Last-Event-ID`.
    */
   async addMessageStream(
     request: operations.AddMessageStreamRequest,
@@ -597,6 +687,19 @@ export class Conversations extends ClientSDK {
    * Routing still depends on `chatMode`: `internal_search` and
    * `web_search` use the assistant backend, while `agent` uses the
    * universal agent loop. See `SSEEvent` for the event vocabulary.
+   *
+   * **Routing (one request)**
+   *
+   * The server decides whether the durable agent harness or today's
+   * loop regenerates the answer, as it does for a new message, and the
+   * answer streams on this response either way. On the durable harness
+   * the stored question is asked again, the first `conversation_created`
+   * frame carries the conversation's id and `runId`, and each frame an
+   * SSE `id`: a client whose connection drops follows the same run with
+   * `GET .../runs/{runId}/stream` and `Last-Event-ID`. The body's
+   * `runId` (or `Idempotency-Key`) names the regenerate, so sending it
+   * again streams the same run. A refusal answers its HTTP error before
+   * any SSE byte.
    */
   async regenerateAnswer(
     request: operations.RegenerateAnswerRequest,
@@ -617,12 +720,26 @@ export class Conversations extends ClientSDK {
    * including every message up to and including `messageId`. The original
    * conversation is left unchanged.
    *
-   * Only the owner of the conversation can fork it. A shared recipient or a
+   * Only the owner of the conversation can fork it, unless collaborative
+   * chats are on: then a member of a shared chat may fork it too, and the
+   * fork holds only the chat's own questions and answers, never anyone's
+   * private thread, an agent's thread or the notes members left. Anyone
+   * else gets 404. Without collaborative chats a shared recipient or a
    * project member gets 404, because their access to the original's
    * attachments and artifacts is revoked on unshare. The fork does not
    * inherit share settings. If the source is linked to a project the caller
    * can still see, the fork stays in that project but is private to the
    * caller; otherwise it is created outside the project.
+   *
+   * The copy stands on its own. Copied messages keep their text, saved
+   * steps (`parts`) and attachments and are marked `copied: true`, but
+   * they name none of the original's runs: a run's timeline, follow-ups
+   * and activity are read only through the conversation it ran in.
+   * Citations become new documents of the fork's own, so erasing either
+   * conversation leaves the other whole. A collaborator's turn becomes a
+   * placeholder (`foreignTurn: true`). A fork of a conversation on the
+   * durable agent harness stays on it, with a workspace of its own that
+   * starts empty.
    */
   async forkConversation(
     request: operations.ForkConversationRequest,
@@ -661,6 +778,14 @@ export class Conversations extends ClientSDK {
    * `runId` that exists but was registered under a different
    * conversation (even one owned by the same caller) is rejected with
    * `403`, same as a `runId` owned by a different user/org.
+   *
+   * **Durable turns**
+   *
+   * When the durable agent harness took the turn, this route stops it
+   * too: `runId` may be the one the turn was sent with or the durable
+   * run's own (from `conversation_created`), and the answer is
+   * `{ cancelled: true }` once the cancel is recorded. Closing the
+   * stream does not stop a durable turn; this route does.
    */
   async cancelConversationStream(
     request: operations.CancelConversationStreamRequest,

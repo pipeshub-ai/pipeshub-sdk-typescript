@@ -38,13 +38,13 @@ import { Result } from "../types/fp.js";
  *
  * - `password`: `{ "credentials": { "password": "your-password" } }`
  * - `otp`: `{ "credentials": { "otp": "123456" } }` (6-digit code, valid for 10 minutes)
- * - `google`: `{ "credentials": "google-id-token-string" }`. The object form
- *   `{ "credentials": { "credential": "..." } }` passes the first token check, but by code
- *   reading the second check is handed the whole object, so it ends in `500`
+ * - `google`: `{ "credentials": "google-id-token-string" }` or
+ *   `{ "credentials": { "credential": "google-id-token-string" } }`
  * - `microsoft`: `{ "credentials": { "idToken": "..." } }` (only `idToken` is read)
  *
- * SAML (`samlSso`), generic OAuth (`oauth`) and Azure AD (`azureAd`) sign-in were removed in 1.0;
- * this endpoint answers `400` for them. Azure AD accounts sign in with `microsoft`.
+ * SAML (`samlSso`) signs in through `/saml/signIn`, so this endpoint answers `400` for it.
+ * Generic OAuth (`oauth`) and Azure AD (`azureAd`) sign-in were removed in 1.0 and are also
+ * answered `400`. Azure AD accounts sign in with `microsoft`.
  *
  * **Multi-Step Response:**
  *
@@ -55,6 +55,8 @@ import { Result } from "../types/fp.js";
  *
  * After completing all steps:
  * - `message: "Fully authenticated"` with `accessToken` (1hr) and `refreshToken` (7d)
+ * - With `x-pipeshub-session: cookie` (the web app), the refresh token is not in the body: it
+ *   is set as the HttpOnly `sessionCookie` cookie and the body says `session: cookie`
  *
  * **Security:**
  *
@@ -200,9 +202,9 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.AuthenticateResponse$inboundSchema),
-    M.jsonErr([400, 401], errors.ErrorResponse$inboundSchema),
+    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
     M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

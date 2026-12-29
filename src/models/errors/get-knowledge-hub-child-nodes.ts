@@ -7,22 +7,26 @@ import * as operations from "../operations/index.js";
 import { PipeshubError } from "./pipeshub-error.js";
 
 /**
- * The database could not give this listing the memory it needs right now, because other requests were using
+ * The database could not answer this listing right now (nothing is wrong with the request): other requests
  *
  * @remarks
- * it (nothing is wrong with the request). Retry after `Retry-After` seconds; the web app retries by itself.
- * The body is the gateway's own busy message, not the service's wording.
+ * were using the memory it needs, or the graph store lost its connection, timed out or is restarting. Retry
+ * after `Retry-After` seconds; the web app retries by itself. The body is the gateway's own busy message, or
+ * "We couldn't reach PipesHub's database just now. Please try again in a few seconds." when the store could
+ * not be reached.
  */
 export type GetKnowledgeHubChildNodesServiceUnavailableErrorData = {
   error: operations.GetKnowledgeHubChildNodesServiceUnavailableError;
 };
 
 /**
- * The database could not give this listing the memory it needs right now, because other requests were using
+ * The database could not answer this listing right now (nothing is wrong with the request): other requests
  *
  * @remarks
- * it (nothing is wrong with the request). Retry after `Retry-After` seconds; the web app retries by itself.
- * The body is the gateway's own busy message, not the service's wording.
+ * were using the memory it needs, or the graph store lost its connection, timed out or is restarting. Retry
+ * after `Retry-After` seconds; the web app retries by itself. The body is the gateway's own busy message, or
+ * "We couldn't reach PipesHub's database just now. Please try again in a few seconds." when the store could
+ * not be reached.
  */
 export class GetKnowledgeHubChildNodesServiceUnavailableError
   extends PipeshubError

@@ -32,17 +32,36 @@ import { Result } from "../types/fp.js";
  *
  * @remarks
  * Try the auth settings from a connector's setup form without creating or
- * changing an instance.<br><br>
- * <b>Overview:</b><br>
- * Only connector types whose schema has <code>supportsConnectionCheck: true</code>
+ * changing an instance.
+ *
+ * **Overview:**
+ *
+ * Only connector types whose schema has `supportsConnectionCheck: true`
  * can be tested. A failed check is not an error: the response is
- * <code>200</code> with <code>success: false</code> and a <code>message</code>
+ * `200` with `success: false` and a `message`
  * to show the user (for example a wrong password, an unknown database, or a
- * timeout because a firewall blocks PipesHub's IP address).<br><br>
- * <b>Editing an instance:</b><br>
- * Pass <code>connectorId</code> to lay the settings over the instance's saved
- * ones, as <code>PUT /connectors/{connectorId}/config/auth</code> does. The
+ * timeout because a firewall blocks PipesHub's IP address).
+ *
+ * **Editing an instance:**
+ *
+ * Pass `connectorId` to lay the settings over the instance's saved
+ * ones, as `PUT /connectors/{connectorId}/config/auth` does. The
  * caller must be allowed to update that instance.
+ *
+ * **Addresses:**
+ *
+ * A check runs under the rules of the connector it is for. A personal
+ * connector (any check by a non-admin, or with the `connectorId` of
+ * a personal instance) can only reach servers on public addresses; any other
+ * host gets `200` with `success: false` and one message
+ * for every refused host. A team connector follows the deployment's
+ * address policy.
+ *
+ * **Access tokens:**
+ *
+ * An OAuth access token or a personal access token can only test saved
+ * settings: send `connectorId` with an empty `auth`. Any auth value from
+ * a token is refused with `403`.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */

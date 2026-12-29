@@ -28,16 +28,65 @@ import {
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
 
 /**
- * How the last sync run ended
+ * Set when only some people may open the connector: CREATOR its creator,
+ *
+ * @remarks
+ * ORG the members of its organization. A member is never listed a limited
+ * connector its limit refuses; an admin sees every one with this field.
+ */
+export const ConnectorInstanceAccessLimit = {
+  Creator: "CREATOR",
+  Org: "ORG",
+} as const;
+/**
+ * Set when only some people may open the connector: CREATOR its creator,
+ *
+ * @remarks
+ * ORG the members of its organization. A member is never listed a limited
+ * connector its limit refuses; an admin sees every one with this field.
+ */
+export type ConnectorInstanceAccessLimit = OpenEnum<
+  typeof ConnectorInstanceAccessLimit
+>;
+
+/**
+ * What the connector's records do while it is off. `keep`: they stay searchable, with the
+ *
+ * @remarks
+ * access they had when it went off. `hide`: an admin turning it off hides them at once;
+ * credentials the source rejected keep them searchable for 24 hours, then hide them until
+ * someone signs in again; a connector turned off only to save its configuration keeps them
+ * searchable. Nothing is deleted either way. A new connector starts with `hide`; one created
+ * before this setting existed reads as `keep`.
+ */
+export const RecordsWhenOff = {
+  Keep: "keep",
+  Hide: "hide",
+} as const;
+/**
+ * What the connector's records do while it is off. `keep`: they stay searchable, with the
+ *
+ * @remarks
+ * access they had when it went off. `hide`: an admin turning it off hides them at once;
+ * credentials the source rejected keep them searchable for 24 hours, then hide them until
+ * someone signs in again; a connector turned off only to save its configuration keeps them
+ * searchable. Nothing is deleted either way. A new connector starts with `hide`; one created
+ * before this setting existed reads as `keep`.
+ */
+export type RecordsWhenOff = OpenEnum<typeof RecordsWhenOff>;
+
+/**
+ * How the last sync run ended. `partial`: the sync ran to the end, but could not read all of the source or could not remove what is gone there.
  */
 export const LastSyncOutcome = {
   Succeeded: "succeeded",
+  Partial: "partial",
   Failed: "failed",
   Stopped: "stopped",
   Skipped: "skipped",
 } as const;
 /**
- * How the last sync run ended
+ * How the last sync run ended. `partial`: the sync ran to the end, but could not read all of the source or could not remove what is gone there.
  */
 export type LastSyncOutcome = OpenEnum<typeof LastSyncOutcome>;
 
@@ -127,13 +176,12 @@ export type ConnectorInstance = {
    */
   authType?: string | null | undefined;
   /**
-   * Scope determines visibility and access control for connectors:<br>
+   * Scope determines visibility and access control for connectors:
    *
    * @remarks
-   * <ul>
-   * <li><code>team</code> - Available to all users in the organization (admin-only creation)</li>
-   * <li><code>personal</code> - Private to the creating user only</li>
-   * </ul>
+   *
+   * - `team` - Available to all users in the organization (admin-only creation)
+   * - `personal` - Private to the creating user only
    */
   scope?: ConnectorScope | undefined;
   /**
@@ -157,10 +205,33 @@ export type ConnectorInstance = {
    */
   isLocked?: boolean | undefined;
   /**
+   * Set when only some people may open the connector: CREATOR its creator,
+   *
+   * @remarks
+   * ORG the members of its organization. A member is never listed a limited
+   * connector its limit refuses; an admin sees every one with this field.
+   */
+  accessLimit?: ConnectorInstanceAccessLimit | null | undefined;
+  /**
+   * What the connector's records do while it is off. `keep`: they stay searchable, with the
+   *
+   * @remarks
+   * access they had when it went off. `hide`: an admin turning it off hides them at once;
+   * credentials the source rejected keep them searchable for 24 hours, then hide them until
+   * someone signs in again; a connector turned off only to save its configuration keeps them
+   * searchable. Nothing is deleted either way. A new connector starts with `hide`; one created
+   * before this setting existed reads as `keep`.
+   */
+  recordsWhenOff?: RecordsWhenOff | undefined;
+  /**
    * Lifecycle status, for example SYNCING or DELETING
    */
   status?: string | null | undefined;
   pendingFullSync?: boolean | undefined;
+  /**
+   * Turned on, and its first sync has not finished yet.
+   */
+  awaitingFirstSync?: boolean | undefined;
   desktopOnline?: boolean | undefined;
   /**
    * Local FS only. The desktop device that owns this connector
@@ -184,7 +255,7 @@ export type ConnectorInstance = {
    */
   updatedAtTimestamp?: number | null | undefined;
   /**
-   * Epoch ms when the last sync run started; absent before the first run
+   * Epoch ms when the last sync run started; absent before the first run. A pass that links newly added users to the connector moves it too, when it starts.
    */
   lastSyncStartedAtTimestamp?: number | null | undefined;
   /**
@@ -192,15 +263,15 @@ export type ConnectorInstance = {
    */
   lastSyncFinishedAtTimestamp?: number | null | undefined;
   /**
-   * How the last sync run ended
+   * How the last sync run ended. `partial`: the sync ran to the end, but could not read all of the source or could not remove what is gone there.
    */
   lastSyncOutcome?: LastSyncOutcome | null | undefined;
   /**
-   * What the last run did, in the connector's own terms. For a Web connector: pagesSaved (written this run), pagesStored (kept after it, which Maximum pages caps), pagesVisited, failed, failedByStatus, robotsSkipped, noindexSkipped, skippedMaxPages, deferred, pruned, sitemapUrls, stopReason (max_pages, time_limit, stalled, rate_limited or null) and resumed.
+   * What the last run did, in the connector's own terms. Any connector: stopReason start_not_recorded when the run did not start because its start could not be saved, and graph_busy when it failed because a write timed out, or kept colliding with other writers, past its retries. The write is the graph store's, except on PostgreSQL, where a timeout of another store on the same database (the key-value store) counts too. The next sync tries again. For a Web connector: pagesSaved (written this run), pagesStored (kept after it, which Maximum pages caps), pagesVisited, failed, failedByStatus, robotsSkipped, noindexSkipped, skippedMaxPages, deferred, pruned, sitemapUrls, stopReason (max_pages, time_limit, stalled, rate_limited or null) and resumed.
    */
   lastSyncSummary?: { [k: string]: any } | null | undefined;
   /**
-   * What the connector's admin has to do, shown as an action-needed badge on the instance card. Written by the connector at the end of each sync and when its auth settings are saved; empty when nothing is needed.
+   * What the connector's admin has to do, shown as an action-needed badge on the instance card. Written by the connector at the end of each sync and when its auth settings are saved; empty when nothing is needed. Also holds access_limit_kept while accessLimit is set and the last full sync could not lift it, or access_limit_held when it could not because it kept access it could not confirm; its params then count the groups, places and items.
    */
   actionItems?: Array<ActionItem> | undefined;
   /**
@@ -208,6 +279,18 @@ export type ConnectorInstance = {
    */
   config?: ConnectorSchema | undefined;
 };
+
+/** @internal */
+export const ConnectorInstanceAccessLimit$inboundSchema: z.ZodMiniType<
+  ConnectorInstanceAccessLimit,
+  unknown
+> = openEnums.inboundSchema(ConnectorInstanceAccessLimit);
+
+/** @internal */
+export const RecordsWhenOff$inboundSchema: z.ZodMiniType<
+  RecordsWhenOff,
+  unknown
+> = openEnums.inboundSchema(RecordsWhenOff);
 
 /** @internal */
 export const LastSyncOutcome$inboundSchema: z.ZodMiniType<
@@ -277,8 +360,13 @@ export const ConnectorInstance$inboundSchema: z.ZodMiniType<
     isConfigured: types.optional(types.boolean()),
     isAuthenticated: types.optional(types.boolean()),
     isLocked: types.optional(types.boolean()),
+    accessLimit: z.optional(
+      z.nullable(ConnectorInstanceAccessLimit$inboundSchema),
+    ),
+    recordsWhenOff: types.optional(RecordsWhenOff$inboundSchema),
     status: z.optional(z.nullable(types.string())),
     pendingFullSync: types.optional(types.boolean()),
+    awaitingFirstSync: types.optional(types.boolean()),
     desktopOnline: types.optional(types.boolean()),
     ownerDeviceId: z.optional(z.nullable(types.string())),
     ownerDeviceName: z.optional(z.nullable(types.string())),

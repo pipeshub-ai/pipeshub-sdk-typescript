@@ -21,6 +21,10 @@ import {
  */
 export type OAuthConfigWithCredentials = {
   /**
+   * Present, and `true`, on the caller's own app, which only they can see, link and sign in with. Such an app never comes with `config`.
+   */
+  personal?: boolean | undefined;
+  /**
    * OAuth app ID: the `oauthConfigId` to link a connector to
    */
   id?: string | undefined;
@@ -82,6 +86,7 @@ export const OAuthConfigWithCredentials$inboundSchema: z.ZodMiniType<
   unknown
 > = z.pipe(
   z.object({
+    personal: types.optional(types.boolean()),
     _id: types.optional(types.string()),
     oauthInstanceName: types.optional(types.string()),
     connectorType: types.optional(types.string()),

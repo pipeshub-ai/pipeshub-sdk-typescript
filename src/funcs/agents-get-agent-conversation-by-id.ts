@@ -32,7 +32,7 @@ import { Result } from "../types/fp.js";
  * Get agent conversation by ID
  *
  * @remarks
- * Returns the conversation with paginated/sorted messages and filter metadata.
+ * Returns the conversation with one page of its messages and filter metadata.
  *
  * **Message Pagination:**
  *
@@ -42,6 +42,9 @@ import { Result } from "../types/fp.js";
  *
  * - `page`: Page number (default: 1)
  * - `limit`: Messages per page (default: 20, max: 100)
+ *
+ * The messages are not filtered: `startDate`, `endDate` and
+ * `messageType` are accepted and have no effect.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */

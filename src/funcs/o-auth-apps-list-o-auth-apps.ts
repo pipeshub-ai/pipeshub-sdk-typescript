@@ -32,7 +32,9 @@ import { Result } from "../types/fp.js";
  * List OAuth apps
  *
  * @remarks
- * Returns a paginated list of OAuth apps registered by the signed-in user. Access is creator-scoped — even org admins only see apps they created themselves, so this endpoint is safe to use for per-user developer dashboards without leaking org-wide app metadata.
+ * Returns a paginated list of OAuth apps. A member gets the apps they registered. An org admin gets every app of the organization (internal and dynamically registered clients excepted), each with `createdBy`, `createdByName` and `createdByEmail`, so an app registered under a misleading name can be found and suspended or deleted.
+ *
+ * `createdBy` narrows the list to one person's apps; an admin uses it to see what a user leaves behind before deleting them. For a member, any `createdBy` other than their own id yields an empty page.
  *
  * Each entry carries the full app configuration except the client secret, which is only ever returned at creation time and immediately after a regeneration.
  *
@@ -48,8 +50,7 @@ export function oAuthAppsListOAuthApps(
   Result<
     models.OAuthAppListResponse,
     | errors.ErrorResponse
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -76,8 +77,7 @@ async function $do(
     Result<
       models.OAuthAppListResponse,
       | errors.ErrorResponse
-      | errors.ApplicationJsonErrorResponse
-      | errors.OAuthClientManagementRateLimitError
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -108,6 +108,7 @@ async function $do(
   const path = pathToFunc("/oauth-clients")();
 
   const query = encodeFormQuery({
+    "createdBy": payload?.createdBy,
     "limit": payload?.limit,
     "page": payload?.page,
     "search": payload?.search,
@@ -171,8 +172,7 @@ async function $do(
   const [result] = await M.match<
     models.OAuthAppListResponse,
     | errors.ErrorResponse
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -183,9 +183,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.OAuthAppListResponse$inboundSchema),
-    M.jsonErr(400, errors.ErrorResponse$inboundSchema),
-    M.jsonErr([401, 403], errors.ApplicationJsonErrorResponse$inboundSchema),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

@@ -9,9 +9,9 @@ import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
 import {
-  PersistedSemanticSearchCitationMetadata,
-  PersistedSemanticSearchCitationMetadata$inboundSchema,
-} from "./persisted-semantic-search-citation-metadata.js";
+  PersistedSemanticSearchCitationMetadataUnion,
+  PersistedSemanticSearchCitationMetadataUnion$inboundSchema,
+} from "./persisted-semantic-search-citation-metadata-union.js";
 
 /**
  * Populated citation document referenced from a persisted search.
@@ -30,9 +30,10 @@ export type PersistedSemanticSearchCitation = {
    * @remarks
    * Mongoose schema's `required: true` flags; the rest are optional and
    * may come through as `null` because the AI retrieval service emits
-   * explicit nulls for absent fields.
+   * explicit nulls for absent fields. `recordName` is required except on a
+   * `chat` citation, which names no record and holds no text.
    */
-  metadata: PersistedSemanticSearchCitationMetadata;
+  metadata: PersistedSemanticSearchCitationMetadataUnion;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -47,7 +48,7 @@ export const PersistedSemanticSearchCitation$inboundSchema: z.ZodMiniType<
     content: types.string(),
     chunkIndex: types.number(),
     citationType: types.string(),
-    metadata: PersistedSemanticSearchCitationMetadata$inboundSchema,
+    metadata: PersistedSemanticSearchCitationMetadataUnion$inboundSchema,
     createdAt: types.date(),
     updatedAt: types.date(),
   }),

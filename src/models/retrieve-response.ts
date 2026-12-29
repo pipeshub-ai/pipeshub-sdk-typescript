@@ -23,7 +23,11 @@ export type RetrieveResponse = {
    */
   incomplete: boolean;
   /**
-   * Why `chunks` is empty, when it is; `null` when the search gave no reason. Absent when `chunks` is not empty.
+   * Why `chunks` is empty, when it is; `null` when the search gave no reason. When `chunks` is not
+   *
+   * @remarks
+   * empty, present only with `incomplete: true` and says why the chunks may be incomplete (for example
+   * `Some sources couldn't be read just now, so these results are incomplete.`).
    */
   message?: string | null | undefined;
 };

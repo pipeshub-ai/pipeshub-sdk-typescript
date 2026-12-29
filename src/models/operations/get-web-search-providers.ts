@@ -10,8 +10,9 @@ export type GetWebSearchProvidersRequest = {
    * Set to `true` to receive stored secrets instead of placeholders. Honoured only for an
    *
    * @remarks
-   * admin's own configuration where the deployment allows it (see `GET
-   * /configurationManager/secretReveal`); ignored for OAuth-app tokens and any other value.
+   * admin's own configuration or, on a personal instance, for its owner, where the
+   * deployment allows it (see `GET /configurationManager/secretReveal`); ignored for
+   * personal access tokens, OAuth-app tokens and any other value.
    */
   reveal?: models.RevealStoredSecrets | undefined;
 };

@@ -3,7 +3,7 @@
  */
 
 import * as z from "zod/v4-mini";
-import * as types from "../../types/primitives.js";
+import * as models from "../index.js";
 import { PipeshubError } from "./pipeshub-error.js";
 
 /**
@@ -14,9 +14,12 @@ import { PipeshubError } from "./pipeshub-error.js";
  */
 export type StreamRecordErrorResponseData = {
   /**
-   * Human-readable error message from the gateway or downstream stream service
+   * Human-readable error message from the gateway or downstream stream service. A failed PDF
+   *
+   * @remarks
+   * conversion answers an object with the message and why it failed instead.
    */
-  error: string;
+  error: models.ErrorT;
 };
 
 /**
@@ -27,9 +30,12 @@ export type StreamRecordErrorResponseData = {
  */
 export class StreamRecordErrorResponse extends PipeshubError {
   /**
-   * Human-readable error message from the gateway or downstream stream service
+   * Human-readable error message from the gateway or downstream stream service. A failed PDF
+   *
+   * @remarks
+   * conversion answers an object with the message and why it failed instead.
    */
-  error: string;
+  error: models.ErrorT;
 
   /** The original data that was passed to this error instance. */
   data$: StreamRecordErrorResponseData;
@@ -55,7 +61,7 @@ export const StreamRecordErrorResponse$inboundSchema: z.ZodMiniType<
   unknown
 > = z.pipe(
   z.object({
-    error: types.string(),
+    error: z.lazy(() => models.ErrorT$inboundSchema),
     request$: z.custom<Request>(x => x instanceof Request),
     response$: z.custom<Response>(x => x instanceof Response),
     body$: z.string(),

@@ -22,6 +22,30 @@ export type RecordVersion = string | number;
 export type PointId = string | number | number;
 
 /**
+ * Who wrote the record (an AUTHORED_BY person). Null when none is recorded; absent when it could not be read.
+ */
+export type SemanticSearchHitMetadataAuthor = {
+  id: string;
+  name: string;
+  /**
+   * True only when this is the reader's own user.
+   */
+  isCurrentUser: boolean;
+};
+
+/**
+ * Who last changed the record (a LAST_MODIFIED_BY person). Null when none is recorded; absent when it could not be read.
+ */
+export type SemanticSearchHitMetadataLastModifiedBy = {
+  id: string;
+  name: string;
+  /**
+   * True only when this is the reader's own user.
+   */
+  isCurrentUser: boolean;
+};
+
+/**
  * Per-hit metadata after retrieval enrichment (record + vector context).
  *
  * @remarks
@@ -58,8 +82,15 @@ export type SemanticSearchHitMetadata = {
   chunkIndex?: number | null | undefined;
   sheetName?: string | null | undefined;
   sheetNum?: number | null | undefined;
+  /**
+   * 1-based slide of a presentation.
+   */
+  slideNumber?: number | null | undefined;
   webUrl?: string | null | undefined;
   previewRenderable?: boolean | null | undefined;
+  /**
+   * True when the record's link in its source system must not be shown or opened (for example a storage console link or a local path). The response still carries webUrl; a client that honours this flag shows no external link for the record (where PipesHub can show the record itself, the client may offer that instead). Absent or false: the link may be shown.
+   */
   hideWeburl?: boolean | null | undefined;
   updatedAt?: Date | null | undefined;
   categories?: Array<string> | null | undefined;
@@ -74,6 +105,26 @@ export type SemanticSearchHitMetadata = {
   collectionName?: string | null | undefined;
   blockIndex?: number | null | undefined;
   blockId?: string | null | undefined;
+  /**
+   * The source's own revision token (ETag, rev, change key) when the content was read. Absent when the source gives none.
+   */
+  externalRevisionId?: string | undefined;
+  /**
+   * The block's reconciliation hash as `<alg>-<digest>` (for example `sha256-…`).
+   */
+  blockHash?: string | undefined;
+  /**
+   * Hash of the whole item as `<alg>-<digest>`, when the source gives one.
+   */
+  recordHash?: string | undefined;
+  /**
+   * When PipesHub read the content of this hit.
+   */
+  fetchedAt?: Date | undefined;
+  /**
+   * When that content was last synced from its source.
+   */
+  indexedAt?: Date | undefined;
   isBlock?: boolean | null | undefined;
   isBlockGroup?: boolean | null | undefined;
   /**
@@ -92,6 +143,26 @@ export type SemanticSearchHitMetadata = {
    * Qdrant point identifier attached during vector lookup (shape varies by deployment).
    */
   pointId?: string | number | number | null | undefined;
+  /**
+   * When the source created the record (epoch ms). Null when the source gave no date; never the sync time. A Collections upload's is its upload time unless the file carried its own.
+   */
+  sourceCreatedAtTimestamp?: number | null | undefined;
+  /**
+   * When the source last changed the record (epoch ms). Null when the source gave no date; never the sync time.
+   */
+  sourceLastModifiedTimestamp?: number | null | undefined;
+  /**
+   * The names of the folders above the record that the searcher may open, root first. Null when none can be shown or the calling app's limit does not cover the record's app whole.
+   */
+  location?: Array<string> | null | undefined;
+  /**
+   * Who wrote the record (an AUTHORED_BY person). Null when none is recorded; absent when it could not be read.
+   */
+  author?: SemanticSearchHitMetadataAuthor | null | undefined;
+  /**
+   * Who last changed the record (a LAST_MODIFIED_BY person). Null when none is recorded; absent when it could not be read.
+   */
+  lastModifiedBy?: SemanticSearchHitMetadataLastModifiedBy | null | undefined;
 };
 
 /** @internal */
@@ -121,6 +192,50 @@ export function pointIdFromJSON(
     jsonString,
     (x) => PointId$inboundSchema.parse(JSON.parse(x)),
     `Failed to parse 'PointId' from JSON`,
+  );
+}
+
+/** @internal */
+export const SemanticSearchHitMetadataAuthor$inboundSchema: z.ZodMiniType<
+  SemanticSearchHitMetadataAuthor,
+  unknown
+> = z.object({
+  id: types.string(),
+  name: types.string(),
+  isCurrentUser: types.boolean(),
+});
+
+export function semanticSearchHitMetadataAuthorFromJSON(
+  jsonString: string,
+): SafeParseResult<SemanticSearchHitMetadataAuthor, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => SemanticSearchHitMetadataAuthor$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'SemanticSearchHitMetadataAuthor' from JSON`,
+  );
+}
+
+/** @internal */
+export const SemanticSearchHitMetadataLastModifiedBy$inboundSchema:
+  z.ZodMiniType<SemanticSearchHitMetadataLastModifiedBy, unknown> = z.object({
+    id: types.string(),
+    name: types.string(),
+    isCurrentUser: types.boolean(),
+  });
+
+export function semanticSearchHitMetadataLastModifiedByFromJSON(
+  jsonString: string,
+): SafeParseResult<
+  SemanticSearchHitMetadataLastModifiedBy,
+  SDKValidationError
+> {
+  return safeParse(
+    jsonString,
+    (x) =>
+      SemanticSearchHitMetadataLastModifiedBy$inboundSchema.parse(
+        JSON.parse(x),
+      ),
+    `Failed to parse 'SemanticSearchHitMetadataLastModifiedBy' from JSON`,
   );
 }
 
@@ -155,6 +270,7 @@ export const SemanticSearchHitMetadata$inboundSchema: z.ZodMiniType<
     chunkIndex: z.optional(z.nullable(types.number())),
     sheetName: z.optional(z.nullable(types.string())),
     sheetNum: z.optional(z.nullable(types.number())),
+    slideNumber: z.optional(z.nullable(types.number())),
     webUrl: z.optional(z.nullable(types.string())),
     previewRenderable: z.optional(z.nullable(types.boolean())),
     hideWeburl: z.optional(z.nullable(types.boolean())),
@@ -171,6 +287,11 @@ export const SemanticSearchHitMetadata$inboundSchema: z.ZodMiniType<
     _collection_name: z.optional(z.nullable(types.string())),
     blockIndex: z.optional(z.nullable(types.number())),
     blockId: z.optional(z.nullable(types.string())),
+    externalRevisionId: types.optional(types.string()),
+    blockHash: types.optional(types.string()),
+    recordHash: types.optional(types.string()),
+    fetchedAt: types.optional(types.date()),
+    indexedAt: types.optional(types.date()),
     isBlock: z.optional(z.nullable(types.boolean())),
     isBlockGroup: z.optional(z.nullable(types.boolean())),
     isRecordSummary: z.optional(z.nullable(types.boolean())),
@@ -178,6 +299,15 @@ export const SemanticSearchHitMetadata$inboundSchema: z.ZodMiniType<
     point_id: z.optional(
       z.nullable(smartUnion([types.string(), types.number(), types.number()])),
     ),
+    sourceCreatedAtTimestamp: z.optional(z.nullable(types.number())),
+    sourceLastModifiedTimestamp: z.optional(z.nullable(types.number())),
+    location: z.optional(z.nullable(z.array(types.string()))),
+    author: z.optional(
+      z.nullable(z.lazy(() => SemanticSearchHitMetadataAuthor$inboundSchema)),
+    ),
+    lastModifiedBy: z.optional(z.nullable(z.lazy(() =>
+      SemanticSearchHitMetadataLastModifiedBy$inboundSchema
+    ))),
   }),
   z.transform((v) => {
     return remap$(v, {

@@ -30,7 +30,7 @@ export type GetAvailableModelsByTypeStatus = ClosedEnum<
 >;
 
 /**
- * The model's own reasoning effort. It applies only when the chat request sets no `reasoningEffort` and the agent has no `defaultReasoningEffort`; a level the user picks always wins. Read from `configuration.defaultReasoningEffort`, falling back to a top-level `defaultReasoningEffort`. Present on every model expanded from the entry, and left out when no default is stored. `none` is a legacy value that runs as `low`.
+ * The model's own reasoning effort. It applies only when the chat request sets no `reasoningEffort` and the agent has no `defaultReasoningEffort`; a level the user picks always wins. Read from `configuration.defaultReasoningEffort`, falling back to a top-level `defaultReasoningEffort`. Present on every model expanded from the entry, and left out when no default is stored. `none` is a legacy value that runs as `low` (on a `locality: local` model it runs as off).
  */
 export const DefaultReasoningEffort = {
   None: "none",
@@ -40,9 +40,20 @@ export const DefaultReasoningEffort = {
   Max: "max",
 } as const;
 /**
- * The model's own reasoning effort. It applies only when the chat request sets no `reasoningEffort` and the agent has no `defaultReasoningEffort`; a level the user picks always wins. Read from `configuration.defaultReasoningEffort`, falling back to a top-level `defaultReasoningEffort`. Present on every model expanded from the entry, and left out when no default is stored. `none` is a legacy value that runs as `low`.
+ * The model's own reasoning effort. It applies only when the chat request sets no `reasoningEffort` and the agent has no `defaultReasoningEffort`; a level the user picks always wins. Read from `configuration.defaultReasoningEffort`, falling back to a top-level `defaultReasoningEffort`. Present on every model expanded from the entry, and left out when no default is stored. `none` is a legacy value that runs as `low` (on a `locality: local` model it runs as off).
  */
 export type DefaultReasoningEffort = OpenEnum<typeof DefaultReasoningEffort>;
+
+/**
+ * Present when the admin declared the model local: it runs on a model server on this deployment's private network. On such a model the model thinks only when a reasoning effort was chosen (by the user, the agent or the model's own default), or by the Private AI mode's own default when none was: `gpu_large` defaults to `high`, `cpu` and `gpu_small` to off.
+ */
+export const Locality = {
+  Local: "local",
+} as const;
+/**
+ * Present when the admin declared the model local: it runs on a model server on this deployment's private network. On such a model the model thinks only when a reasoning effort was chosen (by the user, the agent or the model's own default), or by the Private AI mode's own default when none was: `gpu_large` defaults to `high`, `cpu` and `gpu_small` to off.
+ */
+export type Locality = ClosedEnum<typeof Locality>;
 
 export type Model = {
   /**
@@ -78,9 +89,13 @@ export type Model = {
    */
   modelFriendlyName?: string | undefined;
   /**
-   * The model's own reasoning effort. It applies only when the chat request sets no `reasoningEffort` and the agent has no `defaultReasoningEffort`; a level the user picks always wins. Read from `configuration.defaultReasoningEffort`, falling back to a top-level `defaultReasoningEffort`. Present on every model expanded from the entry, and left out when no default is stored. `none` is a legacy value that runs as `low`.
+   * The model's own reasoning effort. It applies only when the chat request sets no `reasoningEffort` and the agent has no `defaultReasoningEffort`; a level the user picks always wins. Read from `configuration.defaultReasoningEffort`, falling back to a top-level `defaultReasoningEffort`. Present on every model expanded from the entry, and left out when no default is stored. `none` is a legacy value that runs as `low` (on a `locality: local` model it runs as off).
    */
   defaultReasoningEffort?: DefaultReasoningEffort | undefined;
+  /**
+   * Present when the admin declared the model local: it runs on a model server on this deployment's private network. On such a model the model thinks only when a reasoning effort was chosen (by the user, the agent or the model's own default), or by the Private AI mode's own default when none was: `gpu_large` defaults to `high`, `cpu` and `gpu_small` to off.
+   */
+  locality?: Locality | undefined;
 };
 
 /**
@@ -148,6 +163,11 @@ export const DefaultReasoningEffort$inboundSchema: z.ZodMiniType<
 > = openEnums.inboundSchema(DefaultReasoningEffort);
 
 /** @internal */
+export const Locality$inboundSchema: z.ZodMiniEnum<typeof Locality> = z.enum(
+  Locality,
+);
+
+/** @internal */
 export const Model$inboundSchema: z.ZodMiniType<Model, unknown> = z.object({
   modelType: models.ModelType$inboundSchema,
   provider: types.string(),
@@ -158,6 +178,7 @@ export const Model$inboundSchema: z.ZodMiniType<Model, unknown> = z.object({
   isDefault: types.boolean(),
   modelFriendlyName: types.optional(types.string()),
   defaultReasoningEffort: types.optional(DefaultReasoningEffort$inboundSchema),
+  locality: types.optional(Locality$inboundSchema),
 });
 
 export function modelFromJSON(

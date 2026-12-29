@@ -31,7 +31,8 @@ import { Result } from "../types/fp.js";
  * Get OAuth connector type details
  *
  * @remarks
- * Get the OAuth registry entry of one connector or toolset type.<br><br>
+ * Get the OAuth registry entry of one connector or toolset type.
+ *
  * `connectorType` is the registered name and is case-sensitive (e.g. `Confluence`).
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
@@ -176,7 +177,7 @@ async function $do(
   >(
     M.json(200, operations.GetOAuthConnectorTypeResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

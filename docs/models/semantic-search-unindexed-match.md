@@ -1,0 +1,28 @@
+# SemanticSearchUnindexedMatch
+
+A record that matches the query by name and whose content is not indexed yet.
+
+## Example Usage
+
+```typescript
+import { SemanticSearchUnindexedMatch } from "@pipeshub-ai/sdk/models";
+
+let value: SemanticSearchUnindexedMatch = {
+  recordId: "<id>",
+  recordName: "<value>",
+  indexingStatus: "<value>",
+  note: "<value>",
+};
+```
+
+## Fields
+
+| Field                                                                                                                                             | Type                                                                                                                                              | Required                                                                                                                                          | Description                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recordId`                                                                                                                                        | *string*                                                                                                                                          | :heavy_check_mark:                                                                                                                                | N/A                                                                                                                                               |
+| `recordName`                                                                                                                                      | *string*                                                                                                                                          | :heavy_check_mark:                                                                                                                                | N/A                                                                                                                                               |
+| `connector`                                                                                                                                       | *string*                                                                                                                                          | :heavy_minus_sign:                                                                                                                                | Name of the app the record comes from.                                                                                                            |
+| `connectorId`                                                                                                                                     | *string*                                                                                                                                          | :heavy_minus_sign:                                                                                                                                | N/A                                                                                                                                               |
+| `recordType`                                                                                                                                      | *string*                                                                                                                                          | :heavy_minus_sign:                                                                                                                                | N/A                                                                                                                                               |
+| `indexingStatus`                                                                                                                                  | *string*                                                                                                                                          | :heavy_check_mark:                                                                                                                                | The record's indexing status, for example `NOT_STARTED`, `QUEUED`, `IN_PROGRESS`,<br/>`AUTO_INDEX_OFF` or `FAILED`. `null` when the record has none.<br/> |
+| `note`                                                                                                                                            | *string*                                                                                                                                          | :heavy_check_mark:                                                                                                                                | Plain-language label saying the record exists but its content is not indexed yet,<br/>and why, to pass on with it.<br/>                           |

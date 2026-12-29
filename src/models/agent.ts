@@ -86,6 +86,21 @@ export type AgentDefaultReasoningEffort = OpenEnum<
 >;
 
 /**
+ * The agent's published versions (OWD-14); the agent itself is the draft
+ */
+export type Versioning = {
+  /**
+   * The version chats run
+   */
+  latestVersion: number;
+  latestDigest: string;
+  /**
+   * The draft differs from the latest version
+   */
+  unpublishedChanges: boolean;
+};
+
+/**
  * Detailed agent projection returned by agent detail-style endpoints such
  *
  * @remarks
@@ -116,6 +131,10 @@ export type Agent = {
    * System instructions that define agent behavior
    */
   systemPrompt?: string | undefined;
+  /**
+   * ID of the organization the agent belongs to.
+   */
+  orgId?: string | undefined;
   /**
    * MongoDB user ID of the agent creator
    */
@@ -254,6 +273,10 @@ export type Agent = {
    * Effective permission to delete the agent.
    */
   canDelete: boolean;
+  /**
+   * The agent's published versions (OWD-14); the agent itself is the draft
+   */
+  versioning?: Versioning | undefined;
 };
 
 /** @internal */
@@ -328,6 +351,24 @@ export const AgentDefaultReasoningEffort$inboundSchema: z.ZodMiniType<
 > = openEnums.inboundSchema(AgentDefaultReasoningEffort);
 
 /** @internal */
+export const Versioning$inboundSchema: z.ZodMiniType<Versioning, unknown> = z
+  .object({
+    latestVersion: types.number(),
+    latestDigest: types.string(),
+    unpublishedChanges: types.boolean(),
+  });
+
+export function versioningFromJSON(
+  jsonString: string,
+): SafeParseResult<Versioning, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => Versioning$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'Versioning' from JSON`,
+  );
+}
+
+/** @internal */
 export const Agent$inboundSchema: z.ZodMiniType<Agent, unknown> = z.pipe(
   z.object({
     _id: types.string(),
@@ -336,6 +377,7 @@ export const Agent$inboundSchema: z.ZodMiniType<Agent, unknown> = z.pipe(
     name: types.string(),
     description: types.optional(types.string()),
     systemPrompt: types.optional(types.string()),
+    orgId: types.optional(types.string()),
     createdBy: types.string(),
     startMessage: types.optional(types.string()),
     instructions: z.optional(z.nullable(types.string())),
@@ -371,6 +413,7 @@ export const Agent$inboundSchema: z.ZodMiniType<Agent, unknown> = z.pipe(
     can_share: types.boolean(),
     can_edit: types.boolean(),
     can_delete: types.boolean(),
+    versioning: types.optional(z.lazy(() => Versioning$inboundSchema)),
   }),
   z.transform((v) => {
     return remap$(v, {

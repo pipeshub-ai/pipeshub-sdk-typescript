@@ -31,16 +31,27 @@ import { Result } from "../types/fp.js";
  * Update filters and sync configuration
  *
  * @remarks
- * Update filter selections and sync settings without touching auth.<br><br>
- * <b>Use Case:</b><br>
+ * Update filter selections and sync settings without touching auth.
+ *
+ * **Use Case:**
+ *
  * Use this to change what data is synced or adjust sync schedule
- * without re-authenticating.<br><br>
- * <b>Merging:</b><br>
+ * without re-authenticating.
+ *
+ * **Merging:**
+ *
  * `sync` is merged key by key into the saved sync settings. Each of
  * `filters.sync` and `filters.indexing` that is sent replaces the saved
- * one. A `sync` or `filters` value that is not an object is skipped
- * without an error. Fields other than `sync` and `filters`, `baseUrl`
- * included, are dropped without an error.<br><br>
+ * one. At least one of `sync` and `filters` must be truthy in
+ * JavaScript (`400` otherwise), so `{"filters": false}` on its own is a
+ * `400`. Past that check, a `sync` value that is not an object, and a
+ * falsy `filters` value (`null`, `false`, `0`, `""` or `[]`), is
+ * skipped without an error; any other `filters` value that is not an object, such as
+ * `true`, `[null]` or a non-empty string, is answered `502` (the connector
+ * service fails on it). Fields
+ * other than `sync` and `filters`, `baseUrl`
+ * included, are dropped without an error.
+ *
  * The connector must be disabled (`400` otherwise).
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
@@ -187,7 +198,7 @@ async function $do(
       operations.UpdateConnectorFiltersSyncConfigResponse$inboundSchema,
     ),
     M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 502, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

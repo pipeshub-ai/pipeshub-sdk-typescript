@@ -10,14 +10,14 @@ import {
   AgentCapabilities$outboundSchema,
 } from "./agent-capabilities.js";
 import {
-  AppliedFilters,
-  AppliedFilters$Outbound,
-  AppliedFilters$outboundSchema,
+  AppliedFiltersInput,
+  AppliedFiltersInput$Outbound,
+  AppliedFiltersInput$outboundSchema,
 } from "./applied-filters.js";
 import {
-  ChatAttachmentRef,
-  ChatAttachmentRef$Outbound,
-  ChatAttachmentRef$outboundSchema,
+  ChatAttachmentRefInput,
+  ChatAttachmentRefInput$Outbound,
+  ChatAttachmentRefInput$outboundSchema,
 } from "./chat-attachment-ref.js";
 import {
   Filters,
@@ -131,6 +131,20 @@ export type CreateConversationRequestKeywordSearchBudget = ClosedEnum<
 >;
 
 /**
+ * Experiment, for measuring retrieval on source code. `units` (the default, also when left out) searches every point an indexed code file has: one per function or class, plus the file's summary. `summary` searches a code file by its summary alone; the symbols inside it are not matched. Other records are searched the same either way, and what you may read does not change: the option only narrows the search. It applies to the semantic search, not to keyword (grep) or knowledge-graph results. In chat, `summary` runs the turn on the legacy chat loop, so it does not take the durable chat path; `units` and leaving it out route the turn as before. Until the code files already indexed have been prepared for it (a one-time job the indexing service runs after an upgrade), `summary` is refused rather than answered in part: `/search` and `/retrieve` and the non-streaming chat routes answer 422 with a message, and a chat stream ends with an error frame whose `code` is `code_vector_scope_not_ready`. Search without the option meanwhile. Text points of a code file written before block types were recorded are also left out of a `summary` search. Indexing the record again does not bring them back, because a block whose content is unchanged keeps its points: they come back only if that record's points are deleted before it is indexed again, or if the deployment keeps the old copy served while a re-index writes a new one (`INDEXING_KEEP_OLD_COPY`), which writes every point afresh.
+ */
+export const CreateConversationRequestCodeVectorScope = {
+  Units: "units",
+  Summary: "summary",
+} as const;
+/**
+ * Experiment, for measuring retrieval on source code. `units` (the default, also when left out) searches every point an indexed code file has: one per function or class, plus the file's summary. `summary` searches a code file by its summary alone; the symbols inside it are not matched. Other records are searched the same either way, and what you may read does not change: the option only narrows the search. It applies to the semantic search, not to keyword (grep) or knowledge-graph results. In chat, `summary` runs the turn on the legacy chat loop, so it does not take the durable chat path; `units` and leaving it out route the turn as before. Until the code files already indexed have been prepared for it (a one-time job the indexing service runs after an upgrade), `summary` is refused rather than answered in part: `/search` and `/retrieve` and the non-streaming chat routes answer 422 with a message, and a chat stream ends with an error frame whose `code` is `code_vector_scope_not_ready`. Search without the option meanwhile. Text points of a code file written before block types were recorded are also left out of a `summary` search. Indexing the record again does not bring them back, because a block whose content is unchanged keeps its points: they come back only if that record's points are deleted before it is indexed again, or if the deployment keeps the old copy served while a re-index writes a new one (`INDEXING_KEEP_OLD_COPY`), which writes every point afresh.
+ */
+export type CreateConversationRequestCodeVectorScope = ClosedEnum<
+  typeof CreateConversationRequestCodeVectorScope
+>;
+
+/**
  * How hard a reasoning model should think for this turn. Saved in
  *
  * @remarks
@@ -179,6 +193,19 @@ export type CreateConversationRequestReasoningEffort = ClosedEnum<
  */
 export type CreateConversationRequest = {
   /**
+   * Inside a project: the caller turned every one of the project's
+   *
+   * @remarks
+   * sources off. Empty `filters` then search only the project's own
+   * uploaded files instead of its whole scope. Left out, empty
+   * `filters` in a project mean the whole project. When the project
+   * can't be loaded for the turn, as after the caller lost access to
+   * it, no source is searched. Ignored outside a project, unless
+   * `appliedFilters.narrowed` is `true`: that question comes from a
+   * project the chat has left since, and no source is searched.
+   */
+  noSources?: boolean | undefined;
+  /**
    * The user's question or prompt to start the conversation.
    *
    * @remarks
@@ -186,16 +213,21 @@ export type CreateConversationRequest = {
    */
   query: string;
   /**
-   * Limit the AI's knowledge scope to specific records/documents.
+   * Record ids (UUIDs) to limit this turn to, with everything under
    *
    * @remarks
-   * When provided, only these records will be searched for context.
+   * them. The same as listing them in `filters.records`; both lists
+   * are merged.
    */
   recordIds?: Array<string> | undefined;
   /**
-   * What retrieval is narrowed to for a turn: whole apps, and selections below app
+   * `null`, for `filters` or for any source list in it, means not given: the request runs as
    *
    * @remarks
+   * if it were left out. On an agent turn that is the agent's own knowledge of that kind.
+   * An empty list keeps its meaning: none of that kind. A `null` `people` is refused.
+   *
+   * What retrieval is narrowed to for a turn: whole apps, and selections below app
    * level (record groups, folders, records). The keys are a union. For **org assistant**
    * chat streams, send explicit lists. For **agent** chat streams, send explicit id lists,
    * or **omit** `filters` (and `tools`) to let the service use the agent’s stored knowledge
@@ -207,9 +239,10 @@ export type CreateConversationRequest = {
    * them. A selected node that does not exist or that the caller cannot read contributes
    * nothing; when nothing valid remains the turn searches nothing. `/search` answers 404
    * for that; a chat turn is not failed, its search simply finds nothing.
-   * At most 200 ids may be sent in one request, counted across all keys, and every id must
-   * be a valid UUID. A key this schema does not list is refused with 400; the message names
-   * the key and lists the allowed ones. A value of the wrong type is refused with 400 too.
+   * At most 200 ids may be sent in one request, counted across the id lists above (`people`
+   * has its own limits and does not count), and every id in the lists above must be a valid UUID.
+   * A key this schema does not list is refused with 400; the message names the key and lists
+   * the allowed ones. A value of the wrong type is refused with 400 too.
    *
    * A selection that covers more than the configured number of nodes (50,000 by default),
    * or that touches a source still being prepared for folder-level search, is refused:
@@ -218,22 +251,31 @@ export type CreateConversationRequest = {
    * whose `code` is `selection_too_large` or `selection_not_ready` and whose `message`
    * says what to change. No model call is made for such a turn.
    */
-  filters?: Filters | undefined;
+  filters?: Filters | null | undefined;
   /**
-   * Rich filter state selected by the user, used for display and persistence only.
+   * Rich filter state selected by the user, for display and persistence. Of a request only
    *
    * @remarks
+   * `narrowed` reaches a search, beside `noSources`.
    * This mirrors the active selection shown in the UI and is distinct from the
    * machine-readable `filters` field used for retrieval scoping.
+   * On a saved user message it is what the request sent as `appliedFilters`, with its `recordIds` among `records`. When the
+   * request sent none, it holds the ids the turn was narrowed to in `filters`, without
+   * names, and it is absent when the request sent no `filters` either (in an agent chat:
+   * the agent's own knowledge). A list the request left out stays absent (in an agent
+   * chat: the agent's own sources of that kind, unless the scope selects record groups,
+   * folders or records: then a left-out `apps` or `kb` is none of that kind, and the
+   * lists sent are kept); an empty list stays empty (none of that kind). Its nodes may hold only `id`; such a node is accepted back on a later
+   * request.
    */
-  appliedFilters?: AppliedFilters | undefined;
+  appliedFilters?: AppliedFiltersInput | undefined;
   /**
    * Uploaded chat attachments to associate with this conversation turn (see
    *
    * @remarks
    * `POST /conversations/attachments/upload`).
    */
-  attachments?: Array<ChatAttachmentRef> | undefined;
+  attachments?: Array<ChatAttachmentRefInput> | undefined;
   /**
    * Link the new conversation to a project the caller has at least
    *
@@ -245,7 +287,8 @@ export type CreateConversationRequest = {
    * meaningful when creating a conversation.
    * An OAuth token or PAT also needs `project:read`. An archived
    * project answers `409`; a project the caller cannot see, `404`,
-   * before any stream opens.
+   * before any stream opens. Refused with `400` on the stream route
+   * when `temporary` is `true`.
    */
   projectId?: string | undefined;
   /**
@@ -308,9 +351,13 @@ export type CreateConversationRequest = {
    *
    * @remarks
    * "jira.create_issue") that the AI agent is permitted to invoke for this
-   * request. When omitted the agent may use any configured tool. Applicable
-   * only when `chatMode` is `agent`. Web search is not governed by this
-   * list; `agentCapabilities.webSearch` turns it on or off.
+   * request. When omitted the agent may use any configured tool; an empty
+   * list leaves out all of them. A chat in a project never gets more than
+   * the project's own tools. Applicable only when `chatMode` is `agent`.
+   * Web search is not governed by this list;
+   * `agentCapabilities.webSearch` turns it on or off.
+   * `agentCapabilities.actions` set to `false` leaves out every toolset
+   * and MCP tool, whatever this list names.
    */
   tools?: Array<string> | undefined;
   /**
@@ -333,7 +380,7 @@ export type CreateConversationRequest = {
    */
   agentCapabilities?: AgentCapabilities | undefined;
   /**
-   * Opt in to measurement frames on this stream: CUSTOM `retrieval_context` events naming the records and blocks that reached the model, and one CUSTOM `run_usage` event carrying the run's token totals and loop outcome. Identifiers only, never block text. Does not change the answer.
+   * Opt in to measurement frames on this stream: CUSTOM `retrieval_context` events naming the records and blocks that reached the model, and one CUSTOM `run_usage` event carrying the run's token totals and loop outcome. Identifiers only, never block text. Does not change the answer. Honoured only for an org admin or a service account, as their stored user record says; for anyone else, or when the role cannot be read in time, the flag is dropped and the turn is answered without the frames.
    */
   includeRetrievalContext?: boolean | undefined;
   /**
@@ -343,24 +390,90 @@ export type CreateConversationRequest = {
     | CreateConversationRequestKeywordSearchBudget
     | undefined;
   /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  createdAfter?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  createdBefore?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  modifiedAfter?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  modifiedBefore?: string | undefined;
+  /**
+   * Experiment, for measuring retrieval on source code. `units` (the default, also when left out) searches every point an indexed code file has: one per function or class, plus the file's summary. `summary` searches a code file by its summary alone; the symbols inside it are not matched. Other records are searched the same either way, and what you may read does not change: the option only narrows the search. It applies to the semantic search, not to keyword (grep) or knowledge-graph results. In chat, `summary` runs the turn on the legacy chat loop, so it does not take the durable chat path; `units` and leaving it out route the turn as before. Until the code files already indexed have been prepared for it (a one-time job the indexing service runs after an upgrade), `summary` is refused rather than answered in part: `/search` and `/retrieve` and the non-streaming chat routes answer 422 with a message, and a chat stream ends with an error frame whose `code` is `code_vector_scope_not_ready`. Search without the option meanwhile. Text points of a code file written before block types were recorded are also left out of a `summary` search. Indexing the record again does not bring them back, because a block whose content is unchanged keeps its points: they come back only if that record's points are deleted before it is indexed again, or if the deployment keeps the old copy served while a re-index writes a new one (`INDEXING_KEEP_OLD_COPY`), which writes every point afresh.
+   */
+  codeVectorScope?: CreateConversationRequestCodeVectorScope | undefined;
+  /**
    * The person's answer to a tool approval card. The web app sends it with the query
    *
    * @remarks
    * `Tool approval: allow` or `Tool approval: deny`, and the request carries on the turn that
    * stopped on the card: the saved call runs (when allowed) and its result answers the call
    * the model made, in the same reply. The call is the one saved server-side when the card was
-   * shown (answerable for 15 minutes, settled once, bound to the asking user and
+   * shown (answerable for 60 minutes, settled once, bound to the asking user and
    * conversation); only its id and the answer travel here. A reply that answered a card
    * can't be regenerated.
    */
   toolApproval?: ToolApprovalAnswer | undefined;
   /**
-   * Client-generated identifier for this run. Send it here to enable
+   * Client-generated identifier for this turn. Send it here to enable
    *
    * @remarks
    * `POST /conversations/{conversationId}/cancel {runId}` while the
    * stream is still generating. Optional — a caller that never sends
    * one just can't cooperatively cancel the run.
+   * It names the turn, not the run: when the durable harness serves
+   * the turn the server names the run itself (the `runId` in the
+   * stream's `conversation_created` and `RUN_STARTED` frames), and
+   * either id stops it. The same request sent again with the same
+   * `runId` is the same turn, not a second one: for an hour it is
+   * refused with `409`, unless the durable harness
+   * serves the turn. A request that was itself refused leaves its
+   * `runId` free. It is scoped to the
+   * caller: another user or org sending the same value gets a turn of
+   * its own and can stop nothing of yours.
    */
   runId?: string | undefined;
   /**
@@ -395,6 +508,12 @@ export const CreateConversationRequestKeywordSearchBudget$outboundSchema:
   );
 
 /** @internal */
+export const CreateConversationRequestCodeVectorScope$outboundSchema:
+  z.ZodMiniEnum<typeof CreateConversationRequestCodeVectorScope> = z.enum(
+    CreateConversationRequestCodeVectorScope,
+  );
+
+/** @internal */
 export const CreateConversationRequestReasoningEffort$outboundSchema:
   z.ZodMiniEnum<typeof CreateConversationRequestReasoningEffort> = z.enum(
     CreateConversationRequestReasoningEffort,
@@ -402,11 +521,12 @@ export const CreateConversationRequestReasoningEffort$outboundSchema:
 
 /** @internal */
 export type CreateConversationRequest$Outbound = {
+  noSources?: boolean | undefined;
   query: string;
   recordIds?: Array<string> | undefined;
-  filters?: Filters$Outbound | undefined;
-  appliedFilters?: AppliedFilters$Outbound | undefined;
-  attachments?: Array<ChatAttachmentRef$Outbound> | undefined;
+  filters?: Filters$Outbound | null | undefined;
+  appliedFilters?: AppliedFiltersInput$Outbound | undefined;
+  attachments?: Array<ChatAttachmentRefInput$Outbound> | undefined;
   projectId?: string | undefined;
   projectVisibility?: string | undefined;
   modelKey?: string | undefined;
@@ -420,6 +540,11 @@ export type CreateConversationRequest$Outbound = {
   agentCapabilities?: AgentCapabilities$Outbound | undefined;
   includeRetrievalContext: boolean;
   keywordSearchBudget?: string | undefined;
+  createdAfter?: string | undefined;
+  createdBefore?: string | undefined;
+  modifiedAfter?: string | undefined;
+  modifiedBefore?: string | undefined;
+  codeVectorScope?: string | undefined;
   toolApproval?: ToolApprovalAnswer$Outbound | undefined;
   runId?: string | undefined;
   reasoningEffort?: string | undefined;
@@ -430,11 +555,12 @@ export const CreateConversationRequest$outboundSchema: z.ZodMiniType<
   CreateConversationRequest$Outbound,
   CreateConversationRequest
 > = z.object({
+  noSources: z.optional(z.boolean()),
   query: z.string(),
   recordIds: z.optional(z.array(z.string())),
-  filters: z.optional(Filters$outboundSchema),
-  appliedFilters: z.optional(AppliedFilters$outboundSchema),
-  attachments: z.optional(z.array(ChatAttachmentRef$outboundSchema)),
+  filters: z.optional(z.nullable(Filters$outboundSchema)),
+  appliedFilters: z.optional(AppliedFiltersInput$outboundSchema),
+  attachments: z.optional(z.array(ChatAttachmentRefInput$outboundSchema)),
   projectId: z.optional(z.string()),
   projectVisibility: z.optional(
     CreateConversationRequestProjectVisibility$outboundSchema,
@@ -451,6 +577,13 @@ export const CreateConversationRequest$outboundSchema: z.ZodMiniType<
   includeRetrievalContext: z._default(z.boolean(), false),
   keywordSearchBudget: z.optional(
     CreateConversationRequestKeywordSearchBudget$outboundSchema,
+  ),
+  createdAfter: z.optional(z.string()),
+  createdBefore: z.optional(z.string()),
+  modifiedAfter: z.optional(z.string()),
+  modifiedBefore: z.optional(z.string()),
+  codeVectorScope: z.optional(
+    CreateConversationRequestCodeVectorScope$outboundSchema,
   ),
   toolApproval: z.optional(ToolApprovalAnswer$outboundSchema),
   runId: z.optional(z.string()),

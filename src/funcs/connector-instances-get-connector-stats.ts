@@ -35,11 +35,12 @@ import { Result } from "../types/fp.js";
  * Retrieve record counts of a connector instance, in total and per record
  * type, broken down by indexing status. The ID of a knowledge base is
  * accepted too (a knowledge base is stored as a connector instance of type
- * <code>KB</code>); its stats report <code>origin: COLLECTION</code>.<br><br>
- * <b>Who can read them:</b> the creator of the instance and, for a team
+ * `KB`); its stats report `origin: COLLECTION`.
+ *
+ * **Who can read them:** the creator of the instance and, for a team
  * instance, org admins. Stats use the same read gate as
- * <code>GET /connectors/{connectorId}</code>: anyone else, including an
- * admin reading another user's personal instance, gets <code>404</code>
+ * `GET /connectors/{connectorId}`: anyone else, including an
+ * admin reading another user's personal instance, gets `404`
  * ("This connector was removed, or you no longer have access. ..."), so
  * the instance's existence is not confirmed.
  *
@@ -180,7 +181,7 @@ async function $do(
   >(
     M.json(200, models.ConnectorStats$inboundSchema),
     M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

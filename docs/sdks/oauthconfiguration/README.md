@@ -17,9 +17,11 @@ Admin management of OAuth credentials for connector types
 
 ## getOAuthRegistry
 
-List the connector and toolset types that support OAuth, from the OAuth registry.<br><br>
+List the connector and toolset types that support OAuth, from the OAuth registry.
+
 Each entry carries the provider URLs, the scopes requested, and the `authFields`
-to collect when creating an OAuth configuration for that type.<br><br>
+to collect when creating an OAuth configuration for that type.
+
 Any authenticated user can call this; it is not limited to admins.
 
 
@@ -91,12 +93,13 @@ run();
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
 | errors.ErrorResponse        | 400, 401, 403               | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 500, 503                    | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
 ## getOAuthConnectorType
 
-Get the OAuth registry entry of one connector or toolset type.<br><br>
+Get the OAuth registry entry of one connector or toolset type.
+
 `connectorType` is the registered name and is case-sensitive (e.g. `Confluence`).
 
 
@@ -172,15 +175,16 @@ run();
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
 | errors.ErrorResponse        | 400, 401, 403, 404          | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 500, 503                    | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
 ## listOAuthConfigs
 
-List the saved OAuth apps of every connector type in the organization.<br><br>
+List the saved OAuth apps of every connector type in the organization.
+
 Every caller, admin or not, gets the same essential fields (ID, name, connector type, app
 metadata, timestamps). Credentials are never included; an admin reads them per app with
-<code>GET /oauth/{connectorType}/{configId}</code>.
+`GET /oauth/{connectorType}/{configId}`.
 
 
 ### Example Usage
@@ -256,12 +260,17 @@ run();
 
 ## listOAuthConfigsByType
 
-List the organization's OAuth configurations for one connector type.<br><br>
-<b>What comes back depends on the caller:</b><br>
-<ul>
-<li>An admin gets each stored record in full, including `config` with the client secret in clear text</li>
-<li>Any other caller gets only the credential-free fields</li>
-</ul>
+List the organization's OAuth configurations for one connector type.
+
+**What comes back depends on the caller:**
+
+- An admin gets each organization app's stored record in full, including `config`. The client secret is masked (`••••••••`) unless the server sets `HIDE_SECRET_CONFIG=false` or the request passes `reveal=true`
+- Any other caller gets only the credential-free fields
+- The caller's own apps (created for their personal connectors) are listed with `personal: true` and never with `config`
+
+Other people's own apps are never listed, to anyone, admins included, and never counted in
+`pagination`. With `scope=team` the caller's own apps are left out too, since they link only
+to personal connectors.
 A connector type with no configurations, or one that does not exist, yields an empty list.
 
 
@@ -339,28 +348,39 @@ run();
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
 | errors.ErrorResponse        | 400, 401, 403, 404          | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 500, 503                    | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
 ## createOAuthConfig
 
-Create a new OAuth configuration for a connector type.<br><br>
-<b>Admin Only:</b><br>
+Create a new OAuth configuration for a connector type.
+
+**Admin Only:**
+
 Only admins can create OAuth configurations. These provide the
-OAuth credentials needed for users to authenticate connectors.<br><br>
-<b>Use Case:</b><br>
+OAuth credentials needed for users to authenticate connectors.
+
+**Use Case:**
+
 Before users can create Google Drive connectors with OAuth,
 an admin must create an OAuth configuration with the Google
-OAuth client ID and secret.<br><br>
+OAuth client ID and secret.
+
 The response carries the credential-free view of the new configuration; the
-credentials are never echoed back. Success is reported as `200`, not `201`.<br><br>
-<b>The connector type is not checked.</b> `connectorType` is not compared with the OAuth
+credentials are never echoed back. Success is reported as `200`, not `201`.
+
+**The connector type is not checked.** `connectorType` is not compared with the OAuth
 registry, so a misspelled or wrongly-cased name (`confluence` for `Confluence`) does not
 fail: the configuration is stored under that name with the default icon and an empty
 group, description and category list. It is then returned by
 `GET /oauth/{connectorType}` for that same name but never by `GET /oauth`, which only
-walks the registered types.<br><br>
+walks the registered types.
+
 Body fields other than `oauthInstanceName`, `config` and `baseUrl` are ignored.
+
+**Interactive session only:**
+
+OAuth access tokens and personal access tokens are refused with `403`.
 
 
 ### Example Usage
@@ -453,14 +473,17 @@ run();
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
 | errors.ErrorResponse        | 400, 401, 403, 409          | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 500, 503                    | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
 ## getOAuthConfig
 
-Get a specific OAuth configuration by ID.<br><br>
+Get a specific OAuth configuration by ID.
+
 An admin gets `config` with the stored credentials, client secret in clear text.
 Any other caller gets the same object without `config`.
+The caller's own app answers with `personal: true` and without `config`, for admins too;
+someone else's own app answers `404`, as a missing one does.
 
 
 ### Example Usage
@@ -537,14 +560,20 @@ run();
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
 | errors.ErrorResponse        | 400, 401, 403, 404          | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 500, 503                    | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
 ## updateOAuthConfig
 
-Update an OAuth configuration.<br><br>
-<b>Admin Only:</b><br>
+Update an OAuth configuration.
+
+**Admin Only:**
+
 Only an admin can update, including apps another admin created.
+
+**Interactive session only:**
+
+OAuth access tokens and personal access tokens are refused with `403`.
 
 
 ### Example Usage
@@ -627,17 +656,27 @@ run();
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
 | errors.ErrorResponse        | 400, 401, 403, 404, 409     | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 500, 502, 503               | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
 ## deleteOAuthConfig
 
-Delete an OAuth configuration.<br><br>
-<b>Admin Only:</b><br>
-Only admins can delete OAuth configurations.<br><br>
-<b>Warning:</b><br>
+Delete an OAuth configuration.
+
+**Who may delete:**
+
+Admins delete the organization's OAuth configurations. A person's own OAuth app, made
+when they entered their own client ID and secret on a personal connector, is deleted
+by that person only; to everyone else it answers like a missing one.
+
+**Warning:**
+
 The server does not check whether connectors still use the configuration:
 it is deleted either way, and those connectors lose their OAuth app.
+
+**Interactive session only:**
+
+OAuth access tokens and personal access tokens are refused with `403`.
 
 
 ### Example Usage
@@ -713,6 +752,6 @@ run();
 
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
-| errors.ErrorResponse        | 400, 401, 403, 404          | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 400, 401, 403, 404, 409     | application/json            |
+| errors.ErrorResponse        | 500, 503                    | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |

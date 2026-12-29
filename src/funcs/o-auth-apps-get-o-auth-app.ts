@@ -32,9 +32,9 @@ import { Result } from "../types/fp.js";
  * Get OAuth app details
  *
  * @remarks
- * Returns the full configuration of an OAuth app you registered. The `clientSecret` is never echoed back here; if you need a new one, call `POST /oauth-clients/{appId}/regenerate-secret`.
+ * Returns the full configuration of an OAuth app you registered, or for an org admin any app of the organization. The `clientSecret` is never echoed back here; if you need a new one, call `POST /oauth-clients/{appId}/regenerate-secret`.
  *
- * Access is creator-scoped: even org admins receive `404` for apps owned by other users. This avoids leaking app metadata across org members and keeps the read surface symmetric with `listOAuthApps`.
+ * A member receives `404` for apps owned by other users, which keeps the read surface symmetric with `listOAuthApps`.
  *
  * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
@@ -45,9 +45,8 @@ export function oAuthAppsGetOAuthApp(
 ): APIPromise<
   Result<
     models.OAuthAppResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -73,9 +72,8 @@ async function $do(
   [
     Result<
       models.OAuthAppResponse,
-      | errors.ApplicationJsonErrorResponse
-      | errors.OAuthClientManagementRateLimitError
       | errors.ErrorResponse
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -162,9 +160,8 @@ async function $do(
 
   const [result] = await M.match<
     models.OAuthAppResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -175,11 +172,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.OAuthAppResponse$inboundSchema),
-    M.jsonErr(
-      [400, 401, 403, 404],
-      errors.ApplicationJsonErrorResponse$inboundSchema,
-    ),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

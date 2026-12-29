@@ -63,6 +63,15 @@ export type GetFilterFieldOptionsRequest = {
    * Blank values are dropped.
    */
   excludeContextGroupPath?: Array<string> | undefined;
+  /**
+   * Saved values of this filter to look up instead of listing options,
+   *
+   * @remarks
+   * at most 100 (more is refused with `400`). Repeat the parameter:
+   * `?ids=123&ids=456`; the bracketed form `?ids[]=123&ids[]=456` is
+   * accepted too. Blank and repeated values are dropped.
+   */
+  ids?: Array<string> | undefined;
 };
 
 export type Option = {
@@ -93,6 +102,13 @@ export type GetFilterFieldOptionsResponse = {
    * Informational message, only when the connector sets one
    */
   message?: string | null | undefined;
+  /**
+   * Only for a lookup with `ids`, when the connector can look the
+   *
+   * @remarks
+   * filter's values up: the values that name nothing any more.
+   */
+  missing?: Array<string> | undefined;
 };
 
 /** @internal */
@@ -105,6 +121,7 @@ export type GetFilterFieldOptionsRequest$Outbound = {
   cursor?: string | undefined;
   contextGroupPath?: Array<string> | undefined;
   excludeContextGroupPath?: Array<string> | undefined;
+  ids?: Array<string> | undefined;
 };
 
 /** @internal */
@@ -120,6 +137,7 @@ export const GetFilterFieldOptionsRequest$outboundSchema: z.ZodMiniType<
   cursor: z.optional(z.string()),
   contextGroupPath: z.optional(z.array(z.string())),
   excludeContextGroupPath: z.optional(z.array(z.string())),
+  ids: z.optional(z.array(z.string())),
 });
 
 export function getFilterFieldOptionsRequestToJSON(
@@ -160,6 +178,7 @@ export const GetFilterFieldOptionsResponse$inboundSchema: z.ZodMiniType<
   hasMore: types.optional(types.boolean()),
   cursor: z.optional(z.nullable(types.string())),
   message: z.optional(z.nullable(types.string())),
+  missing: types.optional(z.array(types.string())),
 });
 
 export function getFilterFieldOptionsResponseFromJSON(

@@ -22,6 +22,18 @@ export type Deleted = {
   tools: number;
   knowledge: number;
   edges: number;
+  /**
+   * How many of the agent's own toolset sign-ins were removed. Always 0 unless it is a service-account agent; absent when removing them failed.
+   */
+  toolsetCredentials?: number | undefined;
+  /**
+   * The same count for MCP servers.
+   */
+  mcpCredentials?: number | undefined;
+  /**
+   * The same count for API toolsets.
+   */
+  apiToolsetCredentials?: number | undefined;
 };
 
 export type AgentDeleteResponse = {
@@ -42,6 +54,9 @@ export const Deleted$inboundSchema: z.ZodMiniType<Deleted, unknown> = z.object({
   tools: types.number(),
   knowledge: types.number(),
   edges: types.number(),
+  toolsetCredentials: types.optional(types.number()),
+  mcpCredentials: types.optional(types.number()),
+  apiToolsetCredentials: types.optional(types.number()),
 });
 
 export function deletedFromJSON(

@@ -42,7 +42,21 @@ import { Result } from "../types/fp.js";
  * - No duplicate methods within the same step
  * - No method can appear in multiple steps
  * - Each step must have at least one allowed method
- * - `samlSso` and `oauth` were removed in 1.0 and are refused; use `microsoft` in place of `azureAd`
+ * - `oauth` was removed in 1.0 and is refused; use `microsoft` in place of `azureAd`
+ * - `github` is refused: no sign-in flow implements it
+ * - Each step must have at least one method that is ready to use, or nobody could sign in:
+ *   `password` always is; `otp` when email is set up and turned on; `google` and
+ *   `microsoft` when their client ID is saved; `samlSso` when its entry point is saved
+ * - `samlSso` is refused with `403` while SAML is held back (the license does not cover SSO, or the
+ *   install has had more users than its license covers for over 14 days), and accepted only
+ *   in a policy of one step
+ * - While SAML is held back, a saved `samlSso` is kept where it was: a save
+ *   that leaves it out (the settings page does not show it) puts it back in the same step.
+ *   This works only when both the saved policy and the new one have one step. Otherwise
+ *   the save is refused with `400 HTTP_BAD_REQUEST` and nothing changes, so a saved policy
+ *   of more than one step that names `samlSso` can be changed only once SAML is no
+ *   longer held back: a license key that covers SSO is in force, and the number of
+ *   users is within its seats
  *
  * The two rules that compare steps with each other (unique `order`, a method in only one
  * step) are not expressed in the request schema below; the API refuses a request that
@@ -56,6 +70,7 @@ import { Result } from "../types/fp.js";
  * - `otp`: One-time password via email
  * - `google`: Google OAuth 2.0
  * - `microsoft`: Microsoft OAuth 2.0
+ * - `samlSso`: SAML single sign-on, while it is not held back
  *
  * **Example - Single Factor (Password or Google):**
  *
@@ -79,6 +94,9 @@ import { Result } from "../types/fp.js";
  * ```
  *
  * **Admin Access Required:** Only organization admins can update auth configuration.
+ *
+ * A change to the mail settings or to the sign-in methods waits for one already being saved, and after
+ * 10 seconds is answered `503` with nothing stored: send it again.
  *
  * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
@@ -209,8 +227,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.UpdateAuthMethodResponse$inboundSchema),
-    M.jsonErr([400, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

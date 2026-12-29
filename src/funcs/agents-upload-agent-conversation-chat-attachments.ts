@@ -40,8 +40,11 @@ import { isReadableStream } from "../types/streams.js";
  *
  * @remarks
  * Multipart upload of chat attachment files (the MIME types listed on `files`) for
- * agent chat: up to 10 files, 5 MiB each. Proxies to the AI backend. Optional
- * `conversationId` associates uploads with an existing agent thread.
+ * agent chat: up to 10 files, 5 MiB each (25 MiB for a presentation, 50 MiB per upload in all).
+ * Proxies to the AI backend, and answers its refusals in the `ErrorResponse` envelope. A client
+ * that disconnects while the upload is still running cancels it, and what it stored is removed; an
+ * upload that had already finished keeps its attachments, though the client never receives them.
+ * Optional `conversationId` associates uploads with an existing agent thread.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -53,7 +56,6 @@ export function agentsUploadAgentConversationChatAttachments(
   Result<
     models.ChatAttachmentUploadResponse,
     | errors.ErrorResponse
-    | errors.UploadAgentConversationChatAttachmentsUnprocessableEntityError
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -80,7 +82,6 @@ async function $do(
     Result<
       models.ChatAttachmentUploadResponse,
       | errors.ErrorResponse
-      | errors.UploadAgentConversationChatAttachmentsUnprocessableEntityError
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -205,7 +206,6 @@ async function $do(
   const [result] = await M.match<
     models.ChatAttachmentUploadResponse,
     | errors.ErrorResponse
-    | errors.UploadAgentConversationChatAttachmentsUnprocessableEntityError
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -216,13 +216,11 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.ChatAttachmentUploadResponse$inboundSchema),
-    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
     M.jsonErr(
-      422,
-      errors
-        .UploadAgentConversationChatAttachmentsUnprocessableEntityError$inboundSchema,
+      [400, 401, 403, 413, 422, 424],
+      errors.ErrorResponse$inboundSchema,
     ),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 502, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

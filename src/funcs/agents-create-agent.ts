@@ -33,6 +33,9 @@ import { Result } from "../types/fp.js";
  * @remarks
  * Create a new custom AI agent.
  *
+ * A connected app with a knowledge limit can attach only knowledge its limit covers; any other
+ * source is a 400, as one that does not exist is.
+ *
  * **Overview:**
  * Agents are specialized AI assistants configured for specific tasks.
  * They can have custom system prompts, access to specific tools, and
@@ -48,6 +51,9 @@ import { Result } from "../types/fp.js";
  * - Customer support bot with product knowledge
  * - Code review assistant with repository access
  * - HR assistant with policy documents
+ *
+ * **Scope:** `agent:write`. The default scope set of a new personal access token leaves it
+ * out; ask for it when creating the token.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -178,7 +184,7 @@ async function $do(
   >(
     M.json(201, models.AgentCreateResponse$inboundSchema),
     M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

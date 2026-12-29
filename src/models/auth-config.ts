@@ -5,6 +5,7 @@
 import * as z from "zod/v4-mini";
 import { safeParse } from "../lib/schemas.js";
 import { Result as SafeParseResult } from "../types/fp.js";
+import * as types from "../types/primitives.js";
 import { AuthStep, AuthStep$inboundSchema } from "./auth-step.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
 
@@ -23,12 +24,21 @@ export type AuthConfig = {
    * List of authentication steps in order
    */
   authMethods: Array<AuthStep>;
+  /**
+   * Sign-in methods held back now, left out of `authMethods`: `samlSso` while the
+   *
+   * @remarks
+   * install's license does not cover SSO, or the install has had more users than its
+   * license covers for over 14 days. A saved policy keeps them.
+   */
+  unavailableMethods?: Array<string> | undefined;
 };
 
 /** @internal */
 export const AuthConfig$inboundSchema: z.ZodMiniType<AuthConfig, unknown> = z
   .object({
     authMethods: z.array(AuthStep$inboundSchema),
+    unavailableMethods: types.optional(z.array(types.string())),
   });
 
 export function authConfigFromJSON(

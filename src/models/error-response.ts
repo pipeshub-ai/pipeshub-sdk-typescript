@@ -8,6 +8,15 @@ import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
 
+export type FieldError = {
+  /**
+   * Request body property, dot-separated when nested (`name`, `settings.url`)
+   */
+  field: string;
+  message: string;
+  code?: string | undefined;
+};
+
 export type ErrorResponseError = {
   /**
    * Identifier for this request, echoed so a bug report can quote it.
@@ -17,9 +26,10 @@ export type ErrorResponseError = {
    */
   requestId?: string | undefined;
   /**
-   * Machine-readable error code. For application errors it takes the form `HTTP_<VARIANT>`
+   * Machine-readable error code. For application errors it takes the form `HTTP_<VARIANT>`.
    *
    * @remarks
+   * Domain errors carry their own unprefixed code (for example `CONVERSATION_BUSY`).
    * For unhandled runtime errors (e.g. database unavailable) it is `INTERNAL_ERROR`.
    */
   code: string;
@@ -28,10 +38,64 @@ export type ErrorResponseError = {
    */
   message: string;
   /**
+   * The machine code of the refusal, relayed as another PipesHub service sent it (for example
+   *
+   * @remarks
+   * the MCP hub's `mcp_manifest_stale`, `discovery_failed` or `runner_egress_invalid`) or set by
+   * this service (`owner_handover_no_admin`; an agent run's `HTTP_AGENT_HARNESS_QUOTA_EXCEEDED`
+   * names its quota: `active_runs_user`, `active_runs_org`, `admission_rate_user` or
+   * `admission_rate_org`). Present only for such a refusal; `code` still names the HTTP class.
+   */
+  reasonCode?: string | undefined;
+  /**
+   * The reason another service gave in words (for a failed AI-model check, the provider's or gateway's own
+   *
+   * @remarks
+   * message), already masked where it was made. Present only for a refusal, a provider failure or a timeout that carries one; capped
+   * at 300 characters.
+   */
+  reason?: string | undefined;
+  /**
+   * Which request fields a client error (4xx) is about, so a form can mark the field.
+   *
+   * @remarks
+   * Present for validation failures and for conflicts tied to one field (for example a
+   * group name that is already taken); absent otherwise. At most one entry per field,
+   * in the wording of `message`.
+   */
+  fieldErrors?: Array<FieldError> | undefined;
+  /**
+   * Public, structured context for a domain error (for example the run that holds a
+   *
+   * @remarks
+   * conversation), or, for a 4xx relayed from another PipesHub service, the other fields of
+   * that service's refusal (for example a skill edit conflict's `currentUpdatedAt`, or a
+   * connector's `blockers`). Present in every environment, only for those; absent otherwise.
+   */
+  details?: { [k: string]: any } | undefined;
+  /**
    * Additional context (only present in development environments)
    */
   metadata?: { [k: string]: any } | undefined;
 };
+
+/** @internal */
+export const FieldError$inboundSchema: z.ZodMiniType<FieldError, unknown> = z
+  .object({
+    field: types.string(),
+    message: types.string(),
+    code: types.optional(types.string()),
+  });
+
+export function fieldErrorFromJSON(
+  jsonString: string,
+): SafeParseResult<FieldError, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => FieldError$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'FieldError' from JSON`,
+  );
+}
 
 /** @internal */
 export const ErrorResponseError$inboundSchema: z.ZodMiniType<
@@ -41,6 +105,10 @@ export const ErrorResponseError$inboundSchema: z.ZodMiniType<
   requestId: types.optional(types.string()),
   code: types.string(),
   message: types.string(),
+  reasonCode: types.optional(types.string()),
+  reason: types.optional(types.string()),
+  fieldErrors: types.optional(z.array(z.lazy(() => FieldError$inboundSchema))),
+  details: types.optional(z.record(z.string(), z.any())),
   metadata: types.optional(z.record(z.string(), z.any())),
 });
 

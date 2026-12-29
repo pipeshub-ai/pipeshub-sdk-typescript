@@ -37,6 +37,8 @@ import { Result } from "../types/fp.js";
  * Shares the same per-user rate limiter as `/oauth-clients/*`
  * (default 1000 req/min, `MAX_OAUTH_CLIENT_REQUESTS_PER_MINUTE`).
  *
+ * Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
+ *
  * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
 export function personalAccessTokensListPersonalAccessTokens(
@@ -45,9 +47,8 @@ export function personalAccessTokensListPersonalAccessTokens(
 ): APIPromise<
   Result<
     models.ListPatResponse,
-    | errors.ApplicationJsonErrorResponse
     | errors.ErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -71,9 +72,8 @@ async function $do(
   [
     Result<
       models.ListPatResponse,
-      | errors.ApplicationJsonErrorResponse
       | errors.ErrorResponse
-      | errors.OAuthClientManagementRateLimitError
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -142,9 +142,8 @@ async function $do(
 
   const [result] = await M.match<
     models.ListPatResponse,
-    | errors.ApplicationJsonErrorResponse
     | errors.ErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -155,9 +154,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.ListPatResponse$inboundSchema),
-    M.jsonErr(401, errors.ApplicationJsonErrorResponse$inboundSchema),
-    M.jsonErr([400, 403], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

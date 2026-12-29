@@ -8,6 +8,7 @@ import { personalAccessTokensCreatePersonalAccessToken } from "../funcs/personal
 import { personalAccessTokensListPersonalAccessTokenScopes } from "../funcs/personal-access-tokens-list-personal-access-token-scopes.js";
 import { personalAccessTokensListPersonalAccessTokens } from "../funcs/personal-access-tokens-list-personal-access-tokens.js";
 import { personalAccessTokensRevokePersonalAccessToken } from "../funcs/personal-access-tokens-revoke-personal-access-token.js";
+import { personalAccessTokensUpdatePersonalAccessTokenKnowledgeLimit } from "../funcs/personal-access-tokens-update-personal-access-token-knowledge-limit.js";
 import { ClientSDK, RequestOptions } from "../lib/sdks.js";
 import * as models from "../models/index.js";
 import * as operations from "../models/operations/index.js";
@@ -26,6 +27,8 @@ export class PersonalAccessTokens extends ClientSDK {
    *
    * Shares the same per-user rate limiter as `/oauth-clients/*`
    * (default 1000 req/min, `MAX_OAUTH_CLIENT_REQUESTS_PER_MINUTE`).
+   *
+   * Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
    */
   async listPersonalAccessTokens(
     options?: RequestOptions,
@@ -49,9 +52,11 @@ export class PersonalAccessTokens extends ClientSDK {
    * that org — the same signing, hashing, and revocation machinery as
    * `/oauth2/token`, reused rather than duplicated.
    *
-   * `scopes` is validated against the org's configured `MCP_SCOPES`
-   * env var, not the full role-aware OAuth-app scope catalog — a
-   * non-admin can request any scope in that set.
+   * `scopes` is validated against the caller's role, as for an OAuth app
+   * the caller registers: a member may request any scope except the
+   * admin-only ones, an org admin any scope. A scope from the stock
+   * `MCP_SCOPES` list that the instance's `MCP_SCOPES` leaves out is
+   * refused, so an operator can still narrow PATs that way.
    *
    * **Session only.** The bearer token must be the user's interactive
    * session JWT. OAuth access tokens and personal access tokens
@@ -77,12 +82,16 @@ export class PersonalAccessTokens extends ClientSDK {
    * List scopes available for a new personal access token
    *
    * @remarks
-   * Returns the org's configured `MCP_SCOPES` as a flat array of scope
-   * definitions, for populating the create-token scope picker. Unlike
-   * `GET /oauth-clients/scopes`, this is **not** grouped by category and
-   * **not** role-aware — every org member sees the same set, since PAT
-   * scope selection isn't gated by admin status. The handler reads no query
+   * Returns the scopes the caller may grant a new PAT as a flat array of
+   * scope definitions, for populating the create-token scope picker: what
+   * `GET /oauth-clients/scopes` offers the same caller (admin-only scopes
+   * for org admins only), less `offline_access` (a PAT gets no refresh
+   * token) and any stock `MCP_SCOPES` scope the instance's `MCP_SCOPES`
+   * leaves out.
+   * Unlike that route, it is **not** grouped by category. The handler reads no query
    * parameters and ignores any that are sent.
+   *
+   * Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
    */
   async listPersonalAccessTokenScopes(
     options?: RequestOptions,
@@ -91,6 +100,33 @@ export class PersonalAccessTokens extends ClientSDK {
       this,
       options,
     ));
+  }
+
+  /**
+   * Change what one of your own personal access tokens can see
+   *
+   * @remarks
+   * Replaces the token's knowledge limit, scoped to
+   * `{tokenId, clientId, callerUserId}`: a caller can only change their own
+   * live (not revoked, not expired) token. The token and its secret stay
+   * the same, so nothing that uses it needs updating. The new limit applies
+   * from the token's next request, and never reaches more than the owner
+   * can see. Send `null` to let the token see everything its owner can.
+   *
+   * Session only, like every `/personal-access-tokens/*` route: a token can
+   * never change its own limit.
+   */
+  async updatePersonalAccessTokenKnowledgeLimit(
+    request: operations.UpdatePersonalAccessTokenKnowledgeLimitRequest,
+    options?: RequestOptions,
+  ): Promise<models.UpdatePatKnowledgeLimitResponse> {
+    return unwrapAsync(
+      personalAccessTokensUpdatePersonalAccessTokenKnowledgeLimit(
+        this,
+        request,
+        options,
+      ),
+    );
   }
 
   /**
@@ -103,6 +139,8 @@ export class PersonalAccessTokens extends ClientSDK {
    * `pat-system:<orgId>` client. Revocation takes effect immediately: the
    * token's next verification attempt fails, including one already in
    * flight.
+   *
+   * Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
    */
   async revokePersonalAccessToken(
     request: operations.RevokePersonalAccessTokenRequest,
@@ -120,7 +158,8 @@ export class PersonalAccessTokens extends ClientSDK {
    *
    * @remarks
    * Lists every active personal access token across every member of the
-   * org, paginated, with each token's owner attached (including owners
+   * org, and the unexpired ones that stopped working when their owner was
+   * removed (`isRevoked: true`), paginated, with each token's owner attached (including owners
    * who've since been deleted from the org — see `ownerDeleted` on
    * `AdminPatListItem`). For incident response: a departed employee or a
    * compromised laptop, where only the token's own creator could
@@ -133,6 +172,8 @@ export class PersonalAccessTokens extends ClientSDK {
    * `403` even for an invalid `page` or `limit`. Query parameters other than
    * `page` and `limit` are ignored. A page past the end answers `200` with an
    * empty `data` array.
+   *
+   * Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
    */
   async adminListPersonalAccessTokens(
     request?: operations.AdminListPersonalAccessTokensRequest | undefined,
@@ -154,6 +195,11 @@ export class PersonalAccessTokens extends ClientSDK {
    * `DELETE /personal-access-tokens/{tokenId}`. Requires org-admin
    * privileges (`userAdminCheck`); a non-admin caller gets `403`
    * (`ForbiddenError`), same as `GET /personal-access-tokens/admin`.
+   *
+   * A token that stopped working when its owner was removed (`isRevoked: true`
+   * in that list) leaves the list.
+   *
+   * Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
    */
   async adminRevokePersonalAccessToken(
     request: operations.AdminRevokePersonalAccessTokenRequest,

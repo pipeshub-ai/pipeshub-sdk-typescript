@@ -32,15 +32,16 @@ import { Result } from "../types/fp.js";
  *
  * @remarks
  * Permanently delete a single persisted search row, plus every
- * citation row referenced by its `citationIds`. The caller must
- * either own the row or have it shared with them: a user the search
- * was shared with, even with `read` access only, deletes the owner's
- * search for everyone.
+ * citation row referenced by its `citationIds`. Only the owner can
+ * delete it; a user the search was shared with gets `404`.
  *
- * Scoped to the caller's org and limited to rows where
- * `isArchived: false`; an archived or already-deleted row is `404`.
+ * Scoped to the caller's org. An archived search is deleted too; an
+ * already-deleted one is `404`.
  * The optional `shared`, `startDate` and `endDate` query filters must
  * also match, otherwise `404`; `search` is validated but has no effect.
+ *
+ * **Scope:** `semantic:delete`. The default scope set of a new personal access token leaves it
+ * out; ask for it when creating the token.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */

@@ -10,7 +10,13 @@ import { SDKValidationError } from "./errors/sdk-validation-error.js";
 
 export type AgentKnowledgeFiltersParsedNode = {
   id: string;
-  name: string;
+  /**
+   * Left out on GET when the source's access limit refuses a viewer who
+   *
+   * @remarks
+   * is not an admin. On update, the stored title is kept for such an editor.
+   */
+  name?: string | undefined;
   /**
    * `recordGroup`, `folder` or `record`.
    */
@@ -54,13 +60,13 @@ export const AgentKnowledgeFiltersParsedNode$inboundSchema: z.ZodMiniType<
   unknown
 > = z.object({
   id: types.string(),
-  name: types.string(),
+  name: types.optional(types.string()),
   nodeType: types.string(),
 });
 /** @internal */
 export type AgentKnowledgeFiltersParsedNode$Outbound = {
   id: string;
-  name: string;
+  name?: string | undefined;
   nodeType: string;
 };
 
@@ -70,7 +76,7 @@ export const AgentKnowledgeFiltersParsedNode$outboundSchema: z.ZodMiniType<
   AgentKnowledgeFiltersParsedNode
 > = z.object({
   id: z.string(),
-  name: z.string(),
+  name: z.optional(z.string()),
   nodeType: z.string(),
 });
 

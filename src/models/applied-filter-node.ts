@@ -12,7 +12,9 @@ import { SDKValidationError } from "./errors/sdk-validation-error.js";
  * A single filter node selected by the user (used for display/persistence of active
  *
  * @remarks
- * filters). The gateway refuses a node that lacks any of the four fields.
+ * filters). Only `id` is required: a scope stored from a request's `filters` ids holds
+ * the id alone, and such a node is accepted back on a later request. The web app sends
+ * the display fields too.
  */
 export type AppliedFilterNode = {
   /**
@@ -22,15 +24,15 @@ export type AppliedFilterNode = {
   /**
    * Display name of the filter node
    */
-  name: string;
+  name?: string | undefined;
   /**
    * Type of the node (e.g. app, recordGroup, folder, record)
    */
-  nodeType: string;
+  nodeType?: string | undefined;
   /**
    * Connector identifier associated with this node
    */
-  connector: string;
+  connector?: string | undefined;
   /**
    * File extension of a record node, for its icon
    */
@@ -43,6 +45,22 @@ export type AppliedFilterNode = {
    * True when the node was picked with an @ mention in the message
    */
   mentioned?: boolean | undefined;
+  /**
+   * True when a node named with @ (`mentioned`) was also part of the chat's own selection, so a reopened chat
+   *
+   * @remarks
+   * goes on with it, and `false` when it was named for that question alone. The MCP server's chat tool asks its
+   * follow-ups with the picked ones. Absent on nodes that were not named and on older messages.
+   */
+  picked?: boolean | undefined;
+  /**
+   * True on the asker's own question when they can't open the source now: it is not accessible to them, or
+   *
+   * @remarks
+   * does not exist. The two are not told apart. Never set in an agent's or a project's chat, nor when access
+   * could not be checked. Ignored in a request.
+   */
+  deleted?: boolean | undefined;
 };
 
 /** @internal */
@@ -51,45 +69,16 @@ export const AppliedFilterNode$inboundSchema: z.ZodMiniType<
   unknown
 > = z.object({
   id: types.string(),
-  name: types.string(),
-  nodeType: types.string(),
-  connector: types.string(),
+  name: types.optional(types.string()),
+  nodeType: types.optional(types.string()),
+  connector: types.optional(types.string()),
   extension: types.optional(types.string()),
   mimeType: types.optional(types.string()),
   mentioned: types.optional(types.boolean()),
-});
-/** @internal */
-export type AppliedFilterNode$Outbound = {
-  id: string;
-  name: string;
-  nodeType: string;
-  connector: string;
-  extension?: string | undefined;
-  mimeType?: string | undefined;
-  mentioned?: boolean | undefined;
-};
-
-/** @internal */
-export const AppliedFilterNode$outboundSchema: z.ZodMiniType<
-  AppliedFilterNode$Outbound,
-  AppliedFilterNode
-> = z.object({
-  id: z.string(),
-  name: z.string(),
-  nodeType: z.string(),
-  connector: z.string(),
-  extension: z.optional(z.string()),
-  mimeType: z.optional(z.string()),
-  mentioned: z.optional(z.boolean()),
+  picked: types.optional(types.boolean()),
+  deleted: types.optional(types.boolean()),
 });
 
-export function appliedFilterNodeToJSON(
-  appliedFilterNode: AppliedFilterNode,
-): string {
-  return JSON.stringify(
-    AppliedFilterNode$outboundSchema.parse(appliedFilterNode),
-  );
-}
 export function appliedFilterNodeFromJSON(
   jsonString: string,
 ): SafeParseResult<AppliedFilterNode, SDKValidationError> {

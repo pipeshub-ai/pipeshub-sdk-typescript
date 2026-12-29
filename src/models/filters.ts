@@ -5,6 +5,11 @@
 import * as z from "zod/v4-mini";
 import { ClosedEnum } from "../types/enums.js";
 import { smartUnion } from "../types/smart-union.js";
+import {
+  PeopleFilterClause,
+  PeopleFilterClause$Outbound,
+  PeopleFilterClause$outboundSchema,
+} from "./people-filter-clause.js";
 
 export const NamedEntityKind = {
   Person: "person",
@@ -128,9 +133,13 @@ export type EntityFilters = {
 };
 
 /**
- * What retrieval is narrowed to for a turn: whole apps, and selections below app
+ * `null`, for `filters` or for any source list in it, means not given: the request runs as
  *
  * @remarks
+ * if it were left out. On an agent turn that is the agent's own knowledge of that kind.
+ * An empty list keeps its meaning: none of that kind. A `null` `people` is refused.
+ *
+ * What retrieval is narrowed to for a turn: whole apps, and selections below app
  * level (record groups, folders, records). The keys are a union. For **org assistant**
  * chat streams, send explicit lists. For **agent** chat streams, send explicit id lists,
  * or **omit** `filters` (and `tools`) to let the service use the agent’s stored knowledge
@@ -142,9 +151,10 @@ export type EntityFilters = {
  * them. A selected node that does not exist or that the caller cannot read contributes
  * nothing; when nothing valid remains the turn searches nothing. `/search` answers 404
  * for that; a chat turn is not failed, its search simply finds nothing.
- * At most 200 ids may be sent in one request, counted across all keys, and every id must
- * be a valid UUID. A key this schema does not list is refused with 400; the message names
- * the key and lists the allowed ones. A value of the wrong type is refused with 400 too.
+ * At most 200 ids may be sent in one request, counted across the id lists above (`people`
+ * has its own limits and does not count), and every id in the lists above must be a valid UUID.
+ * A key this schema does not list is refused with 400; the message names the key and lists
+ * the allowed ones. A value of the wrong type is refused with 400 too.
  *
  * A selection that covers more than the configured number of nodes (50,000 by default),
  * or that touches a source still being prepared for folder-level search, is refused:
@@ -160,14 +170,14 @@ export type Filters = {
    * @remarks
    * Each element must be a valid UUID.
    */
-  apps?: Array<string> | undefined;
+  apps?: Array<string> | null | undefined;
   /**
    * Older name for collection ids; treated the same as `apps`.
    *
    * @remarks
    * Each element must be a valid UUID.
    */
-  kb?: Array<string> | undefined;
+  kb?: Array<string> | null | undefined;
   /**
    * Record group ids (a drive, a space, a project). Each selects the group, the
    *
@@ -175,7 +185,7 @@ export type Filters = {
    * groups nested in it and every record that belongs to them.
    * Each element must be a valid UUID.
    */
-  recordGroups?: Array<string> | undefined;
+  recordGroups?: Array<string> | null | undefined;
   /**
    * Folder or record ids. Each selects the node and everything under it
    *
@@ -183,14 +193,14 @@ export type Filters = {
    * (child items and attachments).
    * Each element must be a valid UUID.
    */
-  records?: Array<string> | undefined;
+  records?: Array<string> | null | undefined;
   /**
    * Record ids selected alone, without what is under them.
    *
    * @remarks
    * Each element must be a valid UUID.
    */
-  recordsExact?: Array<string> | undefined;
+  recordsExact?: Array<string> | null | undefined;
   /**
    * **Experimental** named-entity constraints (Labs flag `ENABLE_NAMED_ENTITY_EXTRACTION`, or `HIGH_ACCURACY_MODE`).
    *
@@ -211,6 +221,18 @@ export type Filters = {
    * the filter could not be applied.
    */
   entityFilters?: EntityFilters | undefined;
+  /**
+   * **Experimental.** Narrows results to records linked to the people named, by the role
+   *
+   * @remarks
+   * each clause lists. A record must satisfy every clause (AND across clauses); inside a
+   * clause it matches by any of the roles to any of the people (OR). Send 1 to 5 clauses.
+   * The `ids` and `emails` of every clause count toward the 200-id limit of the request.
+   * An empty array, an empty clause, an unknown role or a value over a limit is refused
+   * with 400 and names the field. The server sorts and de-duplicates each clause's lists
+   * and lower-cases emails.
+   */
+  people?: Array<PeopleFilterClause> | undefined;
 };
 
 /** @internal */
@@ -349,23 +371,25 @@ export function entityFiltersToJSON(entityFilters: EntityFilters): string {
 
 /** @internal */
 export type Filters$Outbound = {
-  apps?: Array<string> | undefined;
-  kb?: Array<string> | undefined;
-  recordGroups?: Array<string> | undefined;
-  records?: Array<string> | undefined;
-  recordsExact?: Array<string> | undefined;
+  apps?: Array<string> | null | undefined;
+  kb?: Array<string> | null | undefined;
+  recordGroups?: Array<string> | null | undefined;
+  records?: Array<string> | null | undefined;
+  recordsExact?: Array<string> | null | undefined;
   entityFilters?: EntityFilters$Outbound | undefined;
+  people?: Array<PeopleFilterClause$Outbound> | undefined;
 };
 
 /** @internal */
 export const Filters$outboundSchema: z.ZodMiniType<Filters$Outbound, Filters> =
   z.object({
-    apps: z.optional(z.array(z.string())),
-    kb: z.optional(z.array(z.string())),
-    recordGroups: z.optional(z.array(z.string())),
-    records: z.optional(z.array(z.string())),
-    recordsExact: z.optional(z.array(z.string())),
+    apps: z.optional(z.nullable(z.array(z.string()))),
+    kb: z.optional(z.nullable(z.array(z.string()))),
+    recordGroups: z.optional(z.nullable(z.array(z.string()))),
+    records: z.optional(z.nullable(z.array(z.string()))),
+    recordsExact: z.optional(z.nullable(z.array(z.string()))),
     entityFilters: z.optional(z.lazy(() => EntityFilters$outboundSchema)),
+    people: z.optional(z.array(PeopleFilterClause$outboundSchema)),
   });
 
 export function filtersToJSON(filters: Filters): string {

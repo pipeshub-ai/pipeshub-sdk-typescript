@@ -36,9 +36,13 @@ export type OAuthRevokeRequest = {
    */
   tokenTypeHint?: OAuthRevokeRequestTokenTypeHint | undefined;
   /**
-   * Client ID
+   * Client ID. Required, here or in the `Authorization: Basic` header, unless `token` is an agent
+   *
+   * @remarks
+   * identity assertion or an access token issued under an agent registration, which are their own
+   * credential.
    */
-  clientId: string;
+  clientId?: string | undefined;
   /**
    * Client secret. Required for a confidential client (missing or empty: `401 invalid_client`);
    *
@@ -58,7 +62,7 @@ export const OAuthRevokeRequestTokenTypeHint$outboundSchema: z.ZodMiniEnum<
 export type OAuthRevokeRequest$Outbound = {
   token: string;
   token_type_hint?: string | undefined;
-  client_id: string;
+  client_id?: string | undefined;
   client_secret?: string | undefined;
 };
 
@@ -70,7 +74,7 @@ export const OAuthRevokeRequest$outboundSchema: z.ZodMiniType<
   z.object({
     token: z.string(),
     tokenTypeHint: z.optional(OAuthRevokeRequestTokenTypeHint$outboundSchema),
-    clientId: z.string(),
+    clientId: z.optional(z.string()),
     clientSecret: z.optional(z.string()),
   }),
   z.transform((v) => {

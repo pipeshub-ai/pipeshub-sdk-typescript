@@ -8,13 +8,21 @@ import * as openEnums from "../types/enums.js";
 import { OpenEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
+import {
+  ChatAttachmentRef,
+  ChatAttachmentRef$inboundSchema,
+} from "./chat-attachment-ref.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
+import { HiddenAnswer, HiddenAnswer$inboundSchema } from "./hidden-answer.js";
+import { RunOutcome, RunOutcome$inboundSchema } from "./run-outcome.js";
 
 export const MessagePartType = {
   Text: "text",
   Reasoning: "reasoning",
   ToolCall: "tool_call",
   SubAgent: "sub_agent",
+  UserInput: "user_input",
+  Notice: "notice",
 } as const;
 export type MessagePartType = OpenEnum<typeof MessagePartType>;
 
@@ -25,6 +33,40 @@ export const MessagePartStatus = {
   Blocked: "blocked",
 } as const;
 export type MessagePartStatus = OpenEnum<typeof MessagePartStatus>;
+
+/**
+ * On a `sub_agent` part (MA1): the model the sub-agent calls, its role's or the one it
+ *
+ * @remarks
+ * inherited from its parent. Absent when the run's journal names none.
+ */
+export type MessagePartModel = {
+  provider: string;
+  model: string;
+};
+
+/**
+ * On the final `text` part (BUDGETEND): the run's work was cut short, and the answer is what it
+ *
+ * @remarks
+ * had gathered. The chat shows a notice. The values are those of `truncatedBy` on `Message`.
+ */
+export const MessagePartTruncatedBy = {
+  Budget: "budget",
+  Turns: "turns",
+  Time: "time",
+  Stall: "stall",
+  Provider: "provider",
+  EngineError: "engine_error",
+  SecretBlocked: "secret_blocked",
+} as const;
+/**
+ * On the final `text` part (BUDGETEND): the run's work was cut short, and the answer is what it
+ *
+ * @remarks
+ * had gathered. The chat shows a notice. The values are those of `truncatedBy` on `Message`.
+ */
+export type MessagePartTruncatedBy = OpenEnum<typeof MessagePartTruncatedBy>;
 
 /**
  * One entry in the ordered agent-activity transcript for a message turn.
@@ -39,6 +81,28 @@ export type MessagePartStatus = OpenEnum<typeof MessagePartStatus>;
 export type MessagePart = {
   type?: MessagePartType | undefined;
   content?: string | undefined;
+  /**
+   * On a `notice` part: what the run tells the person beside its steps. `mcp_unavailable`
+   *
+   * @remarks
+   * says that the answer was written without the MCP server named in `item`.
+   */
+  code?: string | undefined;
+  /**
+   * On a `notice` part: the name of what the notice is about
+   */
+  item?: string | undefined;
+  /**
+   * On an `mcp_unavailable` notice: `sign_in` (the server refused the person's sign-in),
+   *
+   * @remarks
+   * `unreachable`, `not_approved`, `no_tools` or `flagged`.
+   */
+  reason?: string | undefined;
+  /**
+   * On an `mcp_unavailable` notice: the MCP server instance to sign in to, or to approve
+   */
+  instance?: string | undefined;
   toolCallId?: string | undefined;
   toolName?: string | undefined;
   displayName?: string | undefined;
@@ -48,6 +112,13 @@ export type MessagePart = {
    */
   argsSummary?: string | undefined;
   status?: MessagePartStatus | undefined;
+  /**
+   * Why a blocked call was refused: its `tool.denied` rule (`policy`, `interaction_denied`, or
+   *
+   * @remarks
+   * `flow_external_write` when the run had read private data and the tool would send it outside).
+   */
+  blockedBy?: string | undefined;
   resultPreview?: string | undefined;
   /**
    * Human-readable summary of the tool result, computed server-side from
@@ -63,17 +134,76 @@ export type MessagePart = {
   runId?: string | undefined;
   roleName?: string | undefined;
   /**
-   * Set on the single root-level `text` part carrying the answer. Every
+   * On a `sub_agent` part (MA1): the model the sub-agent calls, its role's or the one it
    *
    * @remarks
+   * inherited from its parent. Absent when the run's journal names none.
+   */
+  model?: MessagePartModel | undefined;
+  /**
+   * Set on the single root-level `text` part carrying the answer. A root
+   *
+   * @remarks
+   * `text` part followed by a `user_input` part the run took
+   * (`consumed` is not `false`), with nothing between them but
+   * `reasoning`, `plan`, `notice` or `context_compacted` parts, can
+   * be its answer to the message before. A failed or stopped run marks such an answer `keptAnswer`,
+   * except where the run still ended with an answer that has the citations (see `keptAnswer`). Every
    * other root `text` part is an abandoned preamble turn. Never set on
    * child parts nested under a `sub_agent`.
    */
   isFinal?: boolean | undefined;
   /**
+   * On a `text` part of a run that failed or was stopped: an answer the run gave before a message it then took.
+   *
+   * @remarks
+   * Absent when a stopped run was still finished with an answer, or a failed one has citations: those citations
+   * cover the earlier answers too, and only their place tells them apart (see `isFinal`).
+   */
+  keptAnswer?: boolean | undefined;
+  /**
+   * On a `user_input` part: the message's number in its run.
+   */
+  messageSeq?: number | undefined;
+  /**
+   * On a `user_input` part: `false` when the run ended before it took the message.
+   */
+  consumed?: boolean | undefined;
+  /**
+   * On a `user_input` part: the files the message named, those the reader can open.
+   */
+  attachments?: Array<ChatAttachmentRef> | undefined;
+  /**
+   * On a `user_input` part of an answer someone else reads, or keeps a copy of: whether someone other than the
+   *
+   * @remarks
+   * reader added the message.
+   */
+  askedByOther?: boolean | undefined;
+  /**
+   * This part's `content` is withheld and replaced by a short notice. The other parts are unchanged.
+   *
+   * @remarks
+   */
+  answerHidden?: HiddenAnswer | undefined;
+  /**
+   * On the final `text` part (BUDGETEND): the run's work was cut short, and the answer is what it
+   *
+   * @remarks
+   * had gathered. The chat shows a notice. The values are those of `truncatedBy` on `Message`.
+   */
+  truncatedBy?: MessagePartTruncatedBy | undefined;
+  /**
    * Nested transcript of a `sub_agent` part.
    */
   parts?: Array<MessagePart> | undefined;
+  /**
+   * How the run that wrote this answer ended. Set on an answer from a durable run; absent on
+   *
+   * @remarks
+   * older answers.
+   */
+  runOutcome?: RunOutcome | undefined;
 };
 
 /** @internal */
@@ -89,23 +219,62 @@ export const MessagePartStatus$inboundSchema: z.ZodMiniType<
 > = openEnums.inboundSchema(MessagePartStatus);
 
 /** @internal */
+export const MessagePartModel$inboundSchema: z.ZodMiniType<
+  MessagePartModel,
+  unknown
+> = z.object({
+  provider: types.string(),
+  model: types.string(),
+});
+
+export function messagePartModelFromJSON(
+  jsonString: string,
+): SafeParseResult<MessagePartModel, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => MessagePartModel$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'MessagePartModel' from JSON`,
+  );
+}
+
+/** @internal */
+export const MessagePartTruncatedBy$inboundSchema: z.ZodMiniType<
+  MessagePartTruncatedBy,
+  unknown
+> = openEnums.inboundSchema(MessagePartTruncatedBy);
+
+/** @internal */
 export const MessagePart$inboundSchema: z.ZodMiniType<MessagePart, unknown> = z
   .object({
     type: types.optional(MessagePartType$inboundSchema),
     content: types.optional(types.string()),
+    code: types.optional(types.string()),
+    item: types.optional(types.string()),
+    reason: types.optional(types.string()),
+    instance: types.optional(types.string()),
     toolCallId: types.optional(types.string()),
     toolName: types.optional(types.string()),
     displayName: types.optional(types.string()),
     args: types.optional(types.string()),
     argsSummary: types.optional(types.string()),
     status: types.optional(MessagePartStatus$inboundSchema),
+    blockedBy: types.optional(types.string()),
     resultPreview: types.optional(types.string()),
     resultSummary: types.optional(types.string()),
     artifactId: types.optional(types.string()),
     runId: types.optional(types.string()),
     roleName: types.optional(types.string()),
+    model: types.optional(z.lazy(() => MessagePartModel$inboundSchema)),
     isFinal: types.optional(types.boolean()),
+    keptAnswer: types.optional(types.boolean()),
+    messageSeq: types.optional(types.number()),
+    consumed: types.optional(types.boolean()),
+    attachments: types.optional(z.array(ChatAttachmentRef$inboundSchema)),
+    askedByOther: types.optional(types.boolean()),
+    answerHidden: types.optional(HiddenAnswer$inboundSchema),
+    truncatedBy: types.optional(MessagePartTruncatedBy$inboundSchema),
     parts: types.optional(z.array(z.lazy(() => MessagePart$inboundSchema))),
+    runOutcome: types.optional(RunOutcome$inboundSchema),
   });
 
 export function messagePartFromJSON(

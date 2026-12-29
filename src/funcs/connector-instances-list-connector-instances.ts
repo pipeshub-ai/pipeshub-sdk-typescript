@@ -31,20 +31,23 @@ import { Result } from "../types/fp.js";
  * List connector instances
  *
  * @remarks
- * Get all configured connector instances for your organization.<br><br>
- * <b>Overview:</b><br>
+ * Get all configured connector instances for your organization.
+ *
+ * **Overview:**
+ *
  * Returns instances created by users, filtered by scope and permissions.
  * Team-scope connectors are visible to all org users. Personal connectors
  * are only visible to their creators, not even to admins. Knowledge bases
- * (instances of type <code>KB</code>) are not listed here.<br><br>
- * <b>Instance States:</b><br>
- * <ul>
- * <li><b>isConfigured:</b> All required settings are complete</li>
- * <li><b>isAuthenticated:</b> OAuth flow complete or credentials valid</li>
- * <li><b>isActive:</b> Connector is enabled for sync/agent</li>
- * <li><b>desktopOnline:</b> Owner device's desktop app connected (Local FS only)</li>
- * <li><b>ownerDeviceId / ownerDeviceName:</b> Desktop device that owns the connector, set on first enable (Local FS only)</li>
- * </ul>
+ * (instances of type `KB`) are not listed here. A connected app with a knowledge
+ * limit gets only the instances its limit names, and the totals count only those.
+ *
+ * **Instance States:**
+ *
+ * - **isConfigured:** All required settings are complete
+ * - **isAuthenticated:** OAuth flow complete or credentials valid
+ * - **isActive:** Connector is enabled for sync/agent
+ * - **desktopOnline:** Owner device's desktop app connected (Local FS only)
+ * - **ownerDeviceId / ownerDeviceName:** Desktop device that owns the connector, set on first enable (Local FS only)
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -189,7 +192,7 @@ async function $do(
   >(
     M.json(200, operations.ListConnectorInstancesResponse$inboundSchema),
     M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

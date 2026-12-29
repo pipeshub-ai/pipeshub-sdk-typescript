@@ -31,21 +31,38 @@ import { Result } from "../types/fp.js";
  * Delete connector instance
  *
  * @remarks
- * Start the deletion of a connector instance and all associated data.<br><br>
- * <b>Asynchronous:</b><br>
- * The request is answered with <code>202</code> as soon as the instance is
- * marked <code>DELETING</code>; its sync is stopped and its records,
- * vectors and configuration are removed in the background.<br><br>
- * <b>Permissions:</b><br>
- * <ul>
- * <li>The creator can delete their own instance</li>
- * <li>An org admin can delete any instance, including another user's
- * personal one (which the admin cannot read)</li>
- * <li>Anyone else gets <code>404</code></li>
- * </ul>
- * <b>In use:</b><br>
- * Refused with <code>409</code> while an agent uses the instance as a
- * knowledge source.
+ * Start the deletion of a connector instance and all associated data.
+ *
+ * **Asynchronous:**
+ *
+ * The request is answered with `202` as soon as the instance is
+ * marked `DELETING`; its sync is stopped and its records,
+ * vectors and configuration are removed in the background.
+ *
+ * **Permissions:**
+ *
+ * - The creator can delete their own instance
+ * - An org admin can delete any instance, including another user's personal one (which the admin cannot read)
+ * - Anyone else gets `404`
+ *
+ * **In use:**
+ *
+ * Refused with `409` while an agent uses the instance as a
+ * knowledge source. Only the sources the agent has now count, not
+ * those that only a published version names. If the instance is a
+ * connector shared with the whole organization, or if its state
+ * can't be read, every agent that names it counts. Otherwise an
+ * agent counts if its owner can use the instance, and a service
+ * agent only if the instance is a collection that its service
+ * account can open: the account it has now, or that of a
+ * published version that names the collection. While a personal
+ * instance or a collection is turned off or signed out so that its
+ * records are hidden, it can't be told who can use it: an agent then
+ * counts whoever its owner is, and the message says to turn the
+ * instance on and try again. The message names only agents the
+ * caller can open and counts the others. Also `409` when the
+ * agents that use the instance, or who can open it, changed while
+ * the request ran: nothing is deleted, and it can be sent again.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -182,7 +199,7 @@ async function $do(
   >(
     M.json(202, operations.DeleteConnectorInstanceResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

@@ -49,6 +49,9 @@ import { Result } from "../types/fp.js";
  *
  * **Request:** only the `kbId` path parameter is read; any query string or body is ignored.
  *
+ * **Scope:** `kb:delete`. The default scope set of a new personal access token leaves it
+ * out; ask for it when creating the token.
+ *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
 export function knowledgeBaseDeleteKnowledgeBase(

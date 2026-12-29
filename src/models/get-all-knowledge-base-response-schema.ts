@@ -68,7 +68,20 @@ export type GetAllKnowledgeBaseResponseSchemaKnowledgeBase = {
    * knowledge base that has not been processed yet.
    */
   status?: GetAllKnowledgeBaseResponseSchemaStatus | null | undefined;
+  /**
+   * The knowledge base's folders, at most 100, the first by id. When `foldersTruncated` is true
+   *
+   * @remarks
+   * it has more; browse the knowledge base to page through them all.
+   */
   folders: Array<GetAllKnowledgeBaseResponseSchemaFolder>;
+  /**
+   * True when the knowledge base has more than the 100 folders `folders` holds. Servers that do not
+   *
+   * @remarks
+   * cap the list leave it out.
+   */
+  foldersTruncated?: boolean | undefined;
 };
 
 export type GetAllKnowledgeBaseResponseSchemaPagination = {
@@ -213,6 +226,7 @@ export const GetAllKnowledgeBaseResponseSchemaKnowledgeBase$inboundSchema:
       folders: z.array(
         z.lazy(() => GetAllKnowledgeBaseResponseSchemaFolder$inboundSchema),
       ),
+      foldersTruncated: types.optional(types.boolean()),
     });
 
 export function getAllKnowledgeBaseResponseSchemaKnowledgeBaseFromJSON(

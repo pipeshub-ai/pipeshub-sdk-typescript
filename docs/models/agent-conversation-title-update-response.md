@@ -6,7 +6,18 @@
 import { AgentConversationTitleUpdateResponse } from "@pipeshub-ai/sdk/models";
 
 let value: AgentConversationTitleUpdateResponse = {
-  conversation: {},
+  conversation: {
+    messages: [
+      {
+        appliedFilters: {
+          createdAfter: "2025-03-31",
+          createdBefore: "2025-03-31",
+          modifiedAfter: "2025-03-31",
+          modifiedBefore: "2025-03-31",
+        },
+      },
+    ],
+  },
   meta: {
     timestamp: new Date("2024-01-27T10:12:39.475Z"),
     duration: 573628,

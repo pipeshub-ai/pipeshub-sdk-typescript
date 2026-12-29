@@ -31,15 +31,14 @@ import { Result } from "../types/fp.js";
  * Restore several deleted records
  *
  * @remarks
- * Restore up to 100 records from the trash. Each id is restored as
- * `POST /knowledgeBase/record/{recordId}/restore` restores it, with everything
- * deleted along with it; ids from one delete are restored once. Every id gets its
- * own outcome in `results`, so one refusal does not hold the others back, and the
- * answer is 200 whatever the outcomes: with the trash turned off in Labs every id is
- * refused with `code: 403` inside a 200. An id listed twice is answered once. Body
+ * Deleting from a collection is permanent, so there is nothing to restore: every id
+ * in `recordIds` is refused with `code: 403` in `results`, inside a `200`. Kept so
+ * existing clients get a clear answer. An id listed twice is answered once. Body
  * fields other than `recordIds` are ignored.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
+ *
+ * @deprecated method: This will be removed in a future release, please migrate away from it as soon as possible.
  */
 export function knowledgeBaseRestoreRecords(
   client: PipeshubCore,

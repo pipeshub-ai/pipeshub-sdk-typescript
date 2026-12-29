@@ -48,6 +48,9 @@ export class KnowledgeHub extends ClientSDK {
    * - `counts` — adds a `counts` summary broken down by node type
    * - `breadcrumbs` — adds the breadcrumb trail (empty at root level)
    * - `permissions` — adds the caller's permission flags
+   * - `exactTotal` — counts every item, where `pagination.exactTotalAvailable`
+   *   says that is possible, instead of answering a quick count. If that takes too
+   *   long or a source is syncing, `pagination.totalCapped` is still `true`
    *
    * **A connected app with a limit**
    *
@@ -80,9 +83,9 @@ export class KnowledgeHub extends ClientSDK {
    *
    * **Request checking**
    *
-   * This route has no request validator of its own; the query is passed on and
-   * checked by the connector service. Query parameters not listed here are
-   * ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
+   * The query is passed on and checked by the connector service. `kbIds` is
+   * refused with `400`: send collection ids in `connectorIds`. Other query
+   * parameters not listed here are ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
    * (or `page` below 1 or `limit` outside 1-200, or either sent more than once) is answered
    * `422`; a refused filter value is answered `400`.
    *
@@ -146,9 +149,9 @@ export class KnowledgeHub extends ClientSDK {
    *
    * **Request checking**
    *
-   * This route has no request validator of its own; the path values and the query
-   * are checked by the connector service. Query parameters not listed here are
-   * ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
+   * The path values and the query are checked by the connector service. `kbIds`
+   * is refused with `400`: send collection ids in `connectorIds`. Other query
+   * parameters not listed here are ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
    * (or `page` below 1 or `limit` outside 1-200) is answered `422`; other refusals,
    * `page` above 50 and an unusable `cursor` included, are `400`.
    *

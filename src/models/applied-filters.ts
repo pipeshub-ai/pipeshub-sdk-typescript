@@ -4,14 +4,19 @@
 
 import * as z from "zod/v4-mini";
 import { safeParse } from "../lib/schemas.js";
+import * as openEnums from "../types/enums.js";
+import { OpenEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
 import { smartUnion } from "../types/smart-union.js";
 import {
+  AppliedFilterNodeInput,
+  AppliedFilterNodeInput$Outbound,
+  AppliedFilterNodeInput$outboundSchema,
+} from "./applied-filter-node-input.js";
+import {
   AppliedFilterNode,
   AppliedFilterNode$inboundSchema,
-  AppliedFilterNode$Outbound,
-  AppliedFilterNode$outboundSchema,
 } from "./applied-filter-node.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
 import {
@@ -31,12 +36,43 @@ export type RecordT = AppliedFilterNode | RedactedSource;
 
 export type RecordsExact = AppliedFilterNode | RedactedSource;
 
+export const AppliedFiltersRole = {
+  Assignee: "assignee",
+  Reporter: "reporter",
+  Creator: "creator",
+  Author: "author",
+  Owner: "owner",
+  Editor: "editor",
+  SharedWith: "shared_with",
+  Reviewer: "reviewer",
+  Recipient: "recipient",
+  Lead: "lead",
+  Mentioned: "mentioned",
+  Involved: "involved",
+} as const;
+export type AppliedFiltersRole = OpenEnum<typeof AppliedFiltersRole>;
+
+export type Person = {
+  roles: Array<AppliedFiltersRole>;
+  ids: Array<string>;
+  labels: Array<string>;
+};
+
 /**
- * Rich filter state selected by the user, used for display and persistence only.
+ * Rich filter state selected by the user, for display and persistence. Of a request only
  *
  * @remarks
+ * `narrowed` reaches a search, beside `noSources`.
  * This mirrors the active selection shown in the UI and is distinct from the
  * machine-readable `filters` field used for retrieval scoping.
+ * On a saved user message it is what the request sent as `appliedFilters`, with its `recordIds` among `records`. When the
+ * request sent none, it holds the ids the turn was narrowed to in `filters`, without
+ * names, and it is absent when the request sent no `filters` either (in an agent chat:
+ * the agent's own knowledge). A list the request left out stays absent (in an agent
+ * chat: the agent's own sources of that kind, unless the scope selects record groups,
+ * folders or records: then a left-out `apps` or `kb` is none of that kind, and the
+ * lists sent are kept); an empty list stays empty (none of that kind). Its nodes may hold only `id`; such a node is accepted back on a later
+ * request.
  */
 export type AppliedFilters = {
   /**
@@ -59,6 +95,211 @@ export type AppliedFilters = {
    * Applied record filter nodes selected alone
    */
   recordsExact?: Array<AppliedFilterNode | RedactedSource> | undefined;
+  /**
+   * In a project chat, whether the chat's sources were narrowed when the question was asked. A reopened chat
+   *
+   * @remarks
+   * goes on with the project's own sources when `false`, and with the lists here, less the sources the question
+   * named with @ only (`mentioned` without `picked`), when `true`. A follow-up of the MCP server's chat tool
+   * does the same. Sent as `true` beside `noSources`, no source is searched even once the chat has left its
+   * project, except folders and records the request names itself in `filters`. When the request sent no
+   * `appliedFilters`, the server sets it from `filters` and `noSources`; it also stores empty `apps` and `kb`
+   * when the question was limited by dates, people or entity filters alone. In any other chat the web app sends
+   * `true` with a question asked while none of the chat's sources could be opened, so that the chat stays
+   * limited. Absent on older messages and otherwise.
+   */
+  narrowed?: boolean | undefined;
+  /**
+   * True when the question was also limited by `filters.people` or `filters.entityFilters` that are not stored
+   *
+   * @remarks
+   * here. The MCP server's chat tool can't repeat them, so its follow-up is answered with 422. Absent otherwise;
+   * ignored in a request.
+   */
+  limitedFurther?: boolean | undefined;
+  /**
+   * The Author clauses the person picked, for display and replay. Never used for retrieval: the machine-readable
+   *
+   * @remarks
+   * `filters.people` scopes the search. `labels` holds the display names the client chose, so a replayed chat shows
+   * the same chips; the server does not read them to find a person.
+   */
+  people?: Array<Person> | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  createdAfter?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  createdBefore?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  modifiedAfter?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  modifiedBefore?: string | undefined;
+};
+
+export type AppInput = AppliedFilterNodeInput | RedactedSource;
+
+export type KbInput = AppliedFilterNodeInput | RedactedSource;
+
+export type RecordGroupInput = AppliedFilterNodeInput | RedactedSource;
+
+export type RecordInput = AppliedFilterNodeInput | RedactedSource;
+
+export type RecordsExactInput = AppliedFilterNodeInput | RedactedSource;
+
+/**
+ * Rich filter state selected by the user, for display and persistence. Of a request only
+ *
+ * @remarks
+ * `narrowed` reaches a search, beside `noSources`.
+ * This mirrors the active selection shown in the UI and is distinct from the
+ * machine-readable `filters` field used for retrieval scoping.
+ * On a saved user message it is what the request sent as `appliedFilters`, with its `recordIds` among `records`. When the
+ * request sent none, it holds the ids the turn was narrowed to in `filters`, without
+ * names, and it is absent when the request sent no `filters` either (in an agent chat:
+ * the agent's own knowledge). A list the request left out stays absent (in an agent
+ * chat: the agent's own sources of that kind, unless the scope selects record groups,
+ * folders or records: then a left-out `apps` or `kb` is none of that kind, and the
+ * lists sent are kept); an empty list stays empty (none of that kind). Its nodes may hold only `id`; such a node is accepted back on a later
+ * request.
+ */
+export type AppliedFiltersInput = {
+  /**
+   * Applied app/connector filter nodes
+   */
+  apps?: Array<AppliedFilterNodeInput | RedactedSource> | undefined;
+  /**
+   * Applied knowledge-base filter nodes
+   */
+  kb?: Array<AppliedFilterNodeInput | RedactedSource> | undefined;
+  /**
+   * Applied record-group filter nodes
+   */
+  recordGroups?: Array<AppliedFilterNodeInput | RedactedSource> | undefined;
+  /**
+   * Applied folder and record filter nodes (each with everything under it)
+   */
+  records?: Array<AppliedFilterNodeInput | RedactedSource> | undefined;
+  /**
+   * Applied record filter nodes selected alone
+   */
+  recordsExact?: Array<AppliedFilterNodeInput | RedactedSource> | undefined;
+  /**
+   * In a project chat, whether the chat's sources were narrowed when the question was asked. A reopened chat
+   *
+   * @remarks
+   * goes on with the project's own sources when `false`, and with the lists here, less the sources the question
+   * named with @ only (`mentioned` without `picked`), when `true`. A follow-up of the MCP server's chat tool
+   * does the same. Sent as `true` beside `noSources`, no source is searched even once the chat has left its
+   * project, except folders and records the request names itself in `filters`. When the request sent no
+   * `appliedFilters`, the server sets it from `filters` and `noSources`; it also stores empty `apps` and `kb`
+   * when the question was limited by dates, people or entity filters alone. In any other chat the web app sends
+   * `true` with a question asked while none of the chat's sources could be opened, so that the chat stays
+   * limited. Absent on older messages and otherwise.
+   */
+  narrowed?: boolean | undefined;
+  /**
+   * The Author clauses the person picked, for display and replay. Never used for retrieval: the machine-readable
+   *
+   * @remarks
+   * `filters.people` scopes the search. `labels` holds the display names the client chose, so a replayed chat shows
+   * the same chips; the server does not read them to find a person.
+   */
+  people?: Array<Person> | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  createdAfter?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  createdBefore?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  modifiedAfter?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  modifiedBefore?: string | undefined;
 };
 
 /** @internal */
@@ -66,18 +307,7 @@ export const App$inboundSchema: z.ZodMiniType<App, unknown> = smartUnion([
   AppliedFilterNode$inboundSchema,
   RedactedSource$inboundSchema,
 ]);
-/** @internal */
-export type App$Outbound = AppliedFilterNode$Outbound | RedactedSource$Outbound;
 
-/** @internal */
-export const App$outboundSchema: z.ZodMiniType<App$Outbound, App> = smartUnion([
-  AppliedFilterNode$outboundSchema,
-  RedactedSource$outboundSchema,
-]);
-
-export function appToJSON(app: App): string {
-  return JSON.stringify(App$outboundSchema.parse(app));
-}
 export function appFromJSON(
   jsonString: string,
 ): SafeParseResult<App, SDKValidationError> {
@@ -93,18 +323,7 @@ export const Kb$inboundSchema: z.ZodMiniType<Kb, unknown> = smartUnion([
   AppliedFilterNode$inboundSchema,
   RedactedSource$inboundSchema,
 ]);
-/** @internal */
-export type Kb$Outbound = AppliedFilterNode$Outbound | RedactedSource$Outbound;
 
-/** @internal */
-export const Kb$outboundSchema: z.ZodMiniType<Kb$Outbound, Kb> = smartUnion([
-  AppliedFilterNode$outboundSchema,
-  RedactedSource$outboundSchema,
-]);
-
-export function kbToJSON(kb: Kb): string {
-  return JSON.stringify(Kb$outboundSchema.parse(kb));
-}
 export function kbFromJSON(
   jsonString: string,
 ): SafeParseResult<Kb, SDKValidationError> {
@@ -118,23 +337,7 @@ export function kbFromJSON(
 /** @internal */
 export const RecordGroup$inboundSchema: z.ZodMiniType<RecordGroup, unknown> =
   smartUnion([AppliedFilterNode$inboundSchema, RedactedSource$inboundSchema]);
-/** @internal */
-export type RecordGroup$Outbound =
-  | AppliedFilterNode$Outbound
-  | RedactedSource$Outbound;
 
-/** @internal */
-export const RecordGroup$outboundSchema: z.ZodMiniType<
-  RecordGroup$Outbound,
-  RecordGroup
-> = smartUnion([
-  AppliedFilterNode$outboundSchema,
-  RedactedSource$outboundSchema,
-]);
-
-export function recordGroupToJSON(recordGroup: RecordGroup): string {
-  return JSON.stringify(RecordGroup$outboundSchema.parse(recordGroup));
-}
 export function recordGroupFromJSON(
   jsonString: string,
 ): SafeParseResult<RecordGroup, SDKValidationError> {
@@ -148,18 +351,7 @@ export function recordGroupFromJSON(
 /** @internal */
 export const RecordT$inboundSchema: z.ZodMiniType<RecordT, unknown> =
   smartUnion([AppliedFilterNode$inboundSchema, RedactedSource$inboundSchema]);
-/** @internal */
-export type RecordT$Outbound =
-  | AppliedFilterNode$Outbound
-  | RedactedSource$Outbound;
 
-/** @internal */
-export const RecordT$outboundSchema: z.ZodMiniType<RecordT$Outbound, RecordT> =
-  smartUnion([AppliedFilterNode$outboundSchema, RedactedSource$outboundSchema]);
-
-export function recordToJSON(recordT: RecordT): string {
-  return JSON.stringify(RecordT$outboundSchema.parse(recordT));
-}
 export function recordFromJSON(
   jsonString: string,
 ): SafeParseResult<RecordT, SDKValidationError> {
@@ -173,23 +365,7 @@ export function recordFromJSON(
 /** @internal */
 export const RecordsExact$inboundSchema: z.ZodMiniType<RecordsExact, unknown> =
   smartUnion([AppliedFilterNode$inboundSchema, RedactedSource$inboundSchema]);
-/** @internal */
-export type RecordsExact$Outbound =
-  | AppliedFilterNode$Outbound
-  | RedactedSource$Outbound;
 
-/** @internal */
-export const RecordsExact$outboundSchema: z.ZodMiniType<
-  RecordsExact$Outbound,
-  RecordsExact
-> = smartUnion([
-  AppliedFilterNode$outboundSchema,
-  RedactedSource$outboundSchema,
-]);
-
-export function recordsExactToJSON(recordsExact: RecordsExact): string {
-  return JSON.stringify(RecordsExact$outboundSchema.parse(recordsExact));
-}
 export function recordsExactFromJSON(
   jsonString: string,
 ): SafeParseResult<RecordsExact, SDKValidationError> {
@@ -197,6 +373,51 @@ export function recordsExactFromJSON(
     jsonString,
     (x) => RecordsExact$inboundSchema.parse(JSON.parse(x)),
     `Failed to parse 'RecordsExact' from JSON`,
+  );
+}
+
+/** @internal */
+export const AppliedFiltersRole$inboundSchema: z.ZodMiniType<
+  AppliedFiltersRole,
+  unknown
+> = openEnums.inboundSchema(AppliedFiltersRole);
+/** @internal */
+export const AppliedFiltersRole$outboundSchema: z.ZodMiniType<
+  string,
+  AppliedFiltersRole
+> = openEnums.outboundSchema(AppliedFiltersRole);
+
+/** @internal */
+export const Person$inboundSchema: z.ZodMiniType<Person, unknown> = z.object({
+  roles: z.array(AppliedFiltersRole$inboundSchema),
+  ids: z.array(types.string()),
+  labels: z.array(types.string()),
+});
+/** @internal */
+export type Person$Outbound = {
+  roles: Array<string>;
+  ids: Array<string>;
+  labels: Array<string>;
+};
+
+/** @internal */
+export const Person$outboundSchema: z.ZodMiniType<Person$Outbound, Person> = z
+  .object({
+    roles: z.array(AppliedFiltersRole$outboundSchema),
+    ids: z.array(z.string()),
+    labels: z.array(z.string()),
+  });
+
+export function personToJSON(person: Person): string {
+  return JSON.stringify(Person$outboundSchema.parse(person));
+}
+export function personFromJSON(
+  jsonString: string,
+): SafeParseResult<Person, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => Person$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'Person' from JSON`,
   );
 }
 
@@ -245,74 +466,15 @@ export const AppliedFilters$inboundSchema: z.ZodMiniType<
       ]),
     ),
   ),
-});
-/** @internal */
-export type AppliedFilters$Outbound = {
-  apps?:
-    | Array<AppliedFilterNode$Outbound | RedactedSource$Outbound>
-    | undefined;
-  kb?: Array<AppliedFilterNode$Outbound | RedactedSource$Outbound> | undefined;
-  recordGroups?:
-    | Array<AppliedFilterNode$Outbound | RedactedSource$Outbound>
-    | undefined;
-  records?:
-    | Array<AppliedFilterNode$Outbound | RedactedSource$Outbound>
-    | undefined;
-  recordsExact?:
-    | Array<AppliedFilterNode$Outbound | RedactedSource$Outbound>
-    | undefined;
-};
-
-/** @internal */
-export const AppliedFilters$outboundSchema: z.ZodMiniType<
-  AppliedFilters$Outbound,
-  AppliedFilters
-> = z.object({
-  apps: z.optional(
-    z.array(
-      smartUnion([
-        AppliedFilterNode$outboundSchema,
-        RedactedSource$outboundSchema,
-      ]),
-    ),
-  ),
-  kb: z.optional(
-    z.array(
-      smartUnion([
-        AppliedFilterNode$outboundSchema,
-        RedactedSource$outboundSchema,
-      ]),
-    ),
-  ),
-  recordGroups: z.optional(
-    z.array(
-      smartUnion([
-        AppliedFilterNode$outboundSchema,
-        RedactedSource$outboundSchema,
-      ]),
-    ),
-  ),
-  records: z.optional(
-    z.array(
-      smartUnion([
-        AppliedFilterNode$outboundSchema,
-        RedactedSource$outboundSchema,
-      ]),
-    ),
-  ),
-  recordsExact: z.optional(
-    z.array(
-      smartUnion([
-        AppliedFilterNode$outboundSchema,
-        RedactedSource$outboundSchema,
-      ]),
-    ),
-  ),
+  narrowed: types.optional(types.boolean()),
+  limitedFurther: types.optional(types.boolean()),
+  people: types.optional(z.array(z.lazy(() => Person$inboundSchema))),
+  createdAfter: types.optional(types.string()),
+  createdBefore: types.optional(types.string()),
+  modifiedAfter: types.optional(types.string()),
+  modifiedBefore: types.optional(types.string()),
 });
 
-export function appliedFiltersToJSON(appliedFilters: AppliedFilters): string {
-  return JSON.stringify(AppliedFilters$outboundSchema.parse(appliedFilters));
-}
 export function appliedFiltersFromJSON(
   jsonString: string,
 ): SafeParseResult<AppliedFilters, SDKValidationError> {
@@ -320,5 +482,187 @@ export function appliedFiltersFromJSON(
     jsonString,
     (x) => AppliedFilters$inboundSchema.parse(JSON.parse(x)),
     `Failed to parse 'AppliedFilters' from JSON`,
+  );
+}
+
+/** @internal */
+export type AppInput$Outbound =
+  | AppliedFilterNodeInput$Outbound
+  | RedactedSource$Outbound;
+
+/** @internal */
+export const AppInput$outboundSchema: z.ZodMiniType<
+  AppInput$Outbound,
+  AppInput
+> = smartUnion([
+  AppliedFilterNodeInput$outboundSchema,
+  RedactedSource$outboundSchema,
+]);
+
+export function appInputToJSON(appInput: AppInput): string {
+  return JSON.stringify(AppInput$outboundSchema.parse(appInput));
+}
+
+/** @internal */
+export type KbInput$Outbound =
+  | AppliedFilterNodeInput$Outbound
+  | RedactedSource$Outbound;
+
+/** @internal */
+export const KbInput$outboundSchema: z.ZodMiniType<KbInput$Outbound, KbInput> =
+  smartUnion([
+    AppliedFilterNodeInput$outboundSchema,
+    RedactedSource$outboundSchema,
+  ]);
+
+export function kbInputToJSON(kbInput: KbInput): string {
+  return JSON.stringify(KbInput$outboundSchema.parse(kbInput));
+}
+
+/** @internal */
+export type RecordGroupInput$Outbound =
+  | AppliedFilterNodeInput$Outbound
+  | RedactedSource$Outbound;
+
+/** @internal */
+export const RecordGroupInput$outboundSchema: z.ZodMiniType<
+  RecordGroupInput$Outbound,
+  RecordGroupInput
+> = smartUnion([
+  AppliedFilterNodeInput$outboundSchema,
+  RedactedSource$outboundSchema,
+]);
+
+export function recordGroupInputToJSON(
+  recordGroupInput: RecordGroupInput,
+): string {
+  return JSON.stringify(
+    RecordGroupInput$outboundSchema.parse(recordGroupInput),
+  );
+}
+
+/** @internal */
+export type RecordInput$Outbound =
+  | AppliedFilterNodeInput$Outbound
+  | RedactedSource$Outbound;
+
+/** @internal */
+export const RecordInput$outboundSchema: z.ZodMiniType<
+  RecordInput$Outbound,
+  RecordInput
+> = smartUnion([
+  AppliedFilterNodeInput$outboundSchema,
+  RedactedSource$outboundSchema,
+]);
+
+export function recordInputToJSON(recordInput: RecordInput): string {
+  return JSON.stringify(RecordInput$outboundSchema.parse(recordInput));
+}
+
+/** @internal */
+export type RecordsExactInput$Outbound =
+  | AppliedFilterNodeInput$Outbound
+  | RedactedSource$Outbound;
+
+/** @internal */
+export const RecordsExactInput$outboundSchema: z.ZodMiniType<
+  RecordsExactInput$Outbound,
+  RecordsExactInput
+> = smartUnion([
+  AppliedFilterNodeInput$outboundSchema,
+  RedactedSource$outboundSchema,
+]);
+
+export function recordsExactInputToJSON(
+  recordsExactInput: RecordsExactInput,
+): string {
+  return JSON.stringify(
+    RecordsExactInput$outboundSchema.parse(recordsExactInput),
+  );
+}
+
+/** @internal */
+export type AppliedFiltersInput$Outbound = {
+  apps?:
+    | Array<AppliedFilterNodeInput$Outbound | RedactedSource$Outbound>
+    | undefined;
+  kb?:
+    | Array<AppliedFilterNodeInput$Outbound | RedactedSource$Outbound>
+    | undefined;
+  recordGroups?:
+    | Array<AppliedFilterNodeInput$Outbound | RedactedSource$Outbound>
+    | undefined;
+  records?:
+    | Array<AppliedFilterNodeInput$Outbound | RedactedSource$Outbound>
+    | undefined;
+  recordsExact?:
+    | Array<AppliedFilterNodeInput$Outbound | RedactedSource$Outbound>
+    | undefined;
+  narrowed?: boolean | undefined;
+  people?: Array<Person$Outbound> | undefined;
+  createdAfter?: string | undefined;
+  createdBefore?: string | undefined;
+  modifiedAfter?: string | undefined;
+  modifiedBefore?: string | undefined;
+};
+
+/** @internal */
+export const AppliedFiltersInput$outboundSchema: z.ZodMiniType<
+  AppliedFiltersInput$Outbound,
+  AppliedFiltersInput
+> = z.object({
+  apps: z.optional(
+    z.array(
+      smartUnion([
+        AppliedFilterNodeInput$outboundSchema,
+        RedactedSource$outboundSchema,
+      ]),
+    ),
+  ),
+  kb: z.optional(
+    z.array(
+      smartUnion([
+        AppliedFilterNodeInput$outboundSchema,
+        RedactedSource$outboundSchema,
+      ]),
+    ),
+  ),
+  recordGroups: z.optional(
+    z.array(
+      smartUnion([
+        AppliedFilterNodeInput$outboundSchema,
+        RedactedSource$outboundSchema,
+      ]),
+    ),
+  ),
+  records: z.optional(
+    z.array(
+      smartUnion([
+        AppliedFilterNodeInput$outboundSchema,
+        RedactedSource$outboundSchema,
+      ]),
+    ),
+  ),
+  recordsExact: z.optional(
+    z.array(
+      smartUnion([
+        AppliedFilterNodeInput$outboundSchema,
+        RedactedSource$outboundSchema,
+      ]),
+    ),
+  ),
+  narrowed: z.optional(z.boolean()),
+  people: z.optional(z.array(z.lazy(() => Person$outboundSchema))),
+  createdAfter: z.optional(z.string()),
+  createdBefore: z.optional(z.string()),
+  modifiedAfter: z.optional(z.string()),
+  modifiedBefore: z.optional(z.string()),
+});
+
+export function appliedFiltersInputToJSON(
+  appliedFiltersInput: AppliedFiltersInput,
+): string {
+  return JSON.stringify(
+    AppliedFiltersInput$outboundSchema.parse(appliedFiltersInput),
   );
 }

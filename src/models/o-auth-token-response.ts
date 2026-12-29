@@ -13,7 +13,7 @@ import { SDKValidationError } from "./errors/sdk-validation-error.js";
  * OAuth 2.0 Token Response (RFC 6749 Section 5.1).
  *
  * @remarks
- * Contains the access token and optional refresh/ID tokens.
+ * Contains the access token and an optional refresh token.
  */
 export type OAuthTokenResponse = {
   /**
@@ -52,6 +52,18 @@ export type OAuthTokenResponse = {
    * `urn:ietf:params:oauth:token-type:access_token`.
    */
   issuedTokenType?: string | undefined;
+  /**
+   * Returned by the claim grant once, with the first token. A JWT (`typ` `oauth-id-jag+jwt`)
+   *
+   * @remarks
+   * signed by this server; exchange it with the jwt-bearer grant for a new access token
+   * until `assertion_expires`.
+   */
+  identityAssertion?: string | undefined;
+  /**
+   * When `identity_assertion` stops working (30 days after it was issued)
+   */
+  assertionExpires?: Date | undefined;
 };
 
 /** @internal */
@@ -66,6 +78,8 @@ export const OAuthTokenResponse$inboundSchema: z.ZodMiniType<
     refresh_token: types.optional(types.string()),
     scope: types.optional(types.string()),
     issued_token_type: types.optional(types.string()),
+    identity_assertion: types.optional(types.string()),
+    assertion_expires: types.optional(types.date()),
   }),
   z.transform((v) => {
     return remap$(v, {
@@ -74,6 +88,8 @@ export const OAuthTokenResponse$inboundSchema: z.ZodMiniType<
       "expires_in": "expiresIn",
       "refresh_token": "refreshToken",
       "issued_token_type": "issuedTokenType",
+      "identity_assertion": "identityAssertion",
+      "assertion_expires": "assertionExpires",
     });
   }),
 );

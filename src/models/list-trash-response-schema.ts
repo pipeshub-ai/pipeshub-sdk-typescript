@@ -13,10 +13,27 @@ import {
 } from "./trash-item-schema.js";
 
 export type ListTrashResponseSchemaPagination = {
+  /**
+   * The page asked for; with a cursor, only the client's own count, sent back
+   */
   page: number;
   limit: number;
+  /**
+   * Items in the list, exact up to 10,000; 10,000 when `totalCapped`
+   */
   totalCount: number;
+  /**
+   * Pages of `limit` items in `totalCount`
+   */
   totalPages: number;
+  /**
+   * More than 10,000 items; `totalCount` is then a lower bound. Page further with `nextCursor`.
+   */
+  totalCapped: boolean;
+  /**
+   * Pass as `cursor` to get the page after this one; null on the last page
+   */
+  nextCursor: string | null;
 };
 
 export type Retention = {
@@ -45,6 +62,8 @@ export const ListTrashResponseSchemaPagination$inboundSchema: z.ZodMiniType<
   limit: types.number(),
   totalCount: types.number(),
   totalPages: types.number(),
+  totalCapped: types.boolean(),
+  nextCursor: types.nullable(types.string()),
 });
 
 export function listTrashResponseSchemaPaginationFromJSON(

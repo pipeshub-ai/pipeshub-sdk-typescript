@@ -21,10 +21,18 @@ export type ToggleConnectorRequest = {
 };
 
 /**
- * Flipped
+ * The connector is in the requested state
  */
 export type ToggleConnectorResponse = {
   success: boolean;
+  /**
+   * The state sync or agent use is in now
+   */
+  enabled?: boolean | undefined;
+  /**
+   * False when the connector was already in the requested state
+   */
+  changed?: boolean | undefined;
   message?: string | undefined;
 };
 
@@ -57,6 +65,8 @@ export const ToggleConnectorResponse$inboundSchema: z.ZodMiniType<
   unknown
 > = z.object({
   success: types.boolean(),
+  enabled: types.optional(types.boolean()),
+  changed: types.optional(types.boolean()),
   message: types.optional(types.string()),
 });
 

@@ -31,21 +31,21 @@ import { Result } from "../types/fp.js";
  * List available connector types
  *
  * @remarks
- * Get all available connector types from the registry.<br><br>
- * <b>Overview:</b><br>
+ * Get all available connector types from the registry.
+ *
+ * **Overview:**
+ *
  * The registry contains all connector types that can be configured as instances.
- * Each type has specific authentication requirements, supported scopes, and capabilities.<br><br>
- * <b>Connector Types Include:</b><br>
- * <ul>
- * <li><b>Google Workspace:</b> Drive, Gmail, Calendar, etc.</li>
- * <li><b>Microsoft 365:</b> OneDrive, Outlook, SharePoint, etc.</li>
- * <li><b>Cloud Storage:</b> Dropbox, Box, AWS S3</li>
- * <li><b>Collaboration:</b> Slack, Confluence, Notion, Jira</li>
- * <li><b>Databases:</b> PostgreSQL, MySQL, MongoDB</li>
- * </ul>
- * <b>Filtering:</b><br>
- * Use <code>scope</code> to filter by team or personal connectors.
- * Use <code>search</code> for full-text search across connector names.
+ * Each type has specific authentication requirements, supported scopes, and capabilities.
+ *
+ * Each entry's `appGroup` (for example Google Workspace or Microsoft 365) and
+ * `appCategories` say what kind of system it connects to.
+ *
+ * **Filtering:**
+ *
+ * Use `scope` to filter by team or personal connectors.
+ * Use `search` to match words against the name, type, app group, description,
+ * auth types and categories. The list is paged with `page` and `limit`.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -190,7 +190,7 @@ async function $do(
   >(
     M.json(200, operations.GetConnectorRegistryResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

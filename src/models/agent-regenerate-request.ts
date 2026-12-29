@@ -10,9 +10,9 @@ import {
   AgentCapabilities$outboundSchema,
 } from "./agent-capabilities.js";
 import {
-  ChatAttachmentRef,
-  ChatAttachmentRef$Outbound,
-  ChatAttachmentRef$outboundSchema,
+  ChatAttachmentRefInput,
+  ChatAttachmentRefInput$Outbound,
+  ChatAttachmentRefInput$outboundSchema,
 } from "./chat-attachment-ref.js";
 import {
   Filters,
@@ -27,6 +27,11 @@ import {
 
 export const AgentRegenerateRequestChatMode = {
   Quick: "quick",
+  Auto: "auto",
+  React: "react",
+  Deep: "deep",
+  PlanExecute: "planExecute",
+  Verification: "verification",
 } as const;
 export type AgentRegenerateRequestChatMode = ClosedEnum<
   typeof AgentRegenerateRequestChatMode
@@ -79,20 +84,88 @@ export type AgentRegenerateRequestProtocol = ClosedEnum<
 >;
 
 /**
- * Regeneration payload for a scoped agent conversation. The public
+ * Regeneration payload for a scoped agent conversation. `chatMode`
  *
  * @remarks
- * gateway requires `chatMode: quick`; all other fields retain the
- * semantics defined by `RegenerateRequest`.
+ * is required, one of the agent's modes; all other fields retain
+ * the semantics defined by `RegenerateRequest`.
  */
 export type AgentRegenerateRequest = {
+  /**
+   * Inside a project: the caller turned every one of the project's
+   *
+   * @remarks
+   * sources off. Empty `filters` then search only the project's own
+   * uploaded files instead of its whole scope. Left out, empty
+   * `filters` in a project mean the whole project. When the project
+   * can't be loaded for the turn, as after the caller lost access to
+   * it, no source is searched. Ignored outside a project, unless
+   * the question was stored with `appliedFilters.narrowed` `true`: it
+   * comes from a project the chat has left since, and no source is
+   * searched.
+   */
+  noSources?: boolean | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  createdAfter?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  createdBefore?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  modifiedAfter?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  modifiedBefore?: string | undefined;
   /**
    * The edited question to answer in place of the stored one. Only the
    *
    * @remarks
-   * last question of a conversation can be edited, and not one that ran
-   * an approved action or is itself a tool-approval or question-card
-   * answer. A turn that went through an answered question card can be
+   * last question of a conversation can be edited, and not one whose
+   * answer ran an action or that is itself a tool-approval or question-card
+   * answer. An answer saved before actions were marked on it may not say
+   * that it ran one, so its question may still be edited: do not rely on
+   * this refusal alone to keep an action from running again. A turn that went through an answered question card can be
    * edited: the question is rewritten and the whole turn, including its
    * card and the card's answers, is replaced by the new answer. A card
    * turn that spans more than 50 saved rows cannot be edited; the
@@ -112,11 +185,15 @@ export type AgentRegenerateRequest = {
    * edit. Files are not deleted when removed from a question: a fork
    * of the chat may still refer to them.
    */
-  attachments?: Array<ChatAttachmentRef> | undefined;
+  attachments?: Array<ChatAttachmentRefInput> | undefined;
   /**
-   * What retrieval is narrowed to for a turn: whole apps, and selections below app
+   * `null`, for `filters` or for any source list in it, means not given: the request runs as
    *
    * @remarks
+   * if it were left out. On an agent turn that is the agent's own knowledge of that kind.
+   * An empty list keeps its meaning: none of that kind. A `null` `people` is refused.
+   *
+   * What retrieval is narrowed to for a turn: whole apps, and selections below app
    * level (record groups, folders, records). The keys are a union. For **org assistant**
    * chat streams, send explicit lists. For **agent** chat streams, send explicit id lists,
    * or **omit** `filters` (and `tools`) to let the service use the agent’s stored knowledge
@@ -128,9 +205,10 @@ export type AgentRegenerateRequest = {
    * them. A selected node that does not exist or that the caller cannot read contributes
    * nothing; when nothing valid remains the turn searches nothing. `/search` answers 404
    * for that; a chat turn is not failed, its search simply finds nothing.
-   * At most 200 ids may be sent in one request, counted across all keys, and every id must
-   * be a valid UUID. A key this schema does not list is refused with 400; the message names
-   * the key and lists the allowed ones. A value of the wrong type is refused with 400 too.
+   * At most 200 ids may be sent in one request, counted across the id lists above (`people`
+   * has its own limits and does not count), and every id in the lists above must be a valid UUID.
+   * A key this schema does not list is refused with 400; the message names the key and lists
+   * the allowed ones. A value of the wrong type is refused with 400 too.
    *
    * A selection that covers more than the configured number of nodes (50,000 by default),
    * or that touches a source still being prepared for folder-level search, is refused:
@@ -139,7 +217,7 @@ export type AgentRegenerateRequest = {
    * whose `code` is `selection_too_large` or `selection_not_ready` and whose `message`
    * says what to change. No model call is made for such a turn.
    */
-  filters?: Filters | undefined;
+  filters?: Filters | null | undefined;
   /**
    * The answers to the question card this reply followed, in the form
    *
@@ -197,13 +275,17 @@ export type AgentRegenerateRequest = {
    *
    * @remarks
    * such as `jira.create_issue`) the agent may invoke when
-   * regenerating. Applicable only in agent chat modes. Regenerating
+   * regenerating. When omitted the agent may use any configured tool;
+   * an empty list leaves out all of them. A chat in a project never gets
+   * more than the project's own tools.
+   * Applicable only in agent chat modes. Regenerating
    * in the assistant's agent mode, web search is not governed by this
    * list; `agentCapabilities.webSearch` turns it on or off.
    * Regenerating a named agent's message (`AgentRegenerateRequest`),
    * a list that leaves out `web_search` turns off the agent's web
    * search for the turn, even when `agentCapabilities.webSearch` is
-   * true.
+   * true. `agentCapabilities.actions` set to `false` leaves out every
+   * toolset and MCP tool, whatever this list names.
    */
   tools?: Array<string> | undefined;
   /**
@@ -231,17 +313,27 @@ export type AgentRegenerateRequest = {
    * `Tool approval: allow` or `Tool approval: deny`, and the request carries on the turn that
    * stopped on the card: the saved call runs (when allowed) and its result answers the call
    * the model made, in the same reply. The call is the one saved server-side when the card was
-   * shown (answerable for 15 minutes, settled once, bound to the asking user and
+   * shown (answerable for 60 minutes, settled once, bound to the asking user and
    * conversation); only its id and the answer travel here. A reply that answered a card
    * can't be regenerated.
    */
   toolApproval?: ToolApprovalAnswer | undefined;
   /**
-   * Client-generated identifier for this regeneration run. Send it
+   * Client-generated identifier for this regeneration. Send it
    *
    * @remarks
    * here to enable `POST .../cancel {runId}` while it is still
    * generating.
+   * It names the turn, not the run: when the durable harness serves
+   * the turn the server names the run itself (the `runId` in the
+   * stream's `conversation_created` and `RUN_STARTED` frames), and
+   * either id stops it. The same request sent again with the same
+   * `runId` is the same turn, not a second one: for an hour it is
+   * refused with `409`, unless the durable harness
+   * serves the turn. A request that was itself refused leaves its
+   * `runId` free. It is scoped to the
+   * caller: another user or org sending the same value gets a turn of
+   * its own and can stop nothing of yours.
    */
   runId?: string | undefined;
 };
@@ -264,9 +356,14 @@ export const AgentRegenerateRequestProtocol$outboundSchema: z.ZodMiniEnum<
 
 /** @internal */
 export type AgentRegenerateRequest$Outbound = {
+  noSources?: boolean | undefined;
+  createdAfter?: string | undefined;
+  createdBefore?: string | undefined;
+  modifiedAfter?: string | undefined;
+  modifiedBefore?: string | undefined;
   query?: string | undefined;
-  attachments?: Array<ChatAttachmentRef$Outbound> | undefined;
-  filters?: Filters$Outbound | undefined;
+  attachments?: Array<ChatAttachmentRefInput$Outbound> | undefined;
+  filters?: Filters$Outbound | null | undefined;
   answers?: string | undefined;
   modelKey?: string | undefined;
   modelName?: string | undefined;
@@ -287,9 +384,14 @@ export const AgentRegenerateRequest$outboundSchema: z.ZodMiniType<
   AgentRegenerateRequest$Outbound,
   AgentRegenerateRequest
 > = z.object({
+  noSources: z.optional(z.boolean()),
+  createdAfter: z.optional(z.string()),
+  createdBefore: z.optional(z.string()),
+  modifiedAfter: z.optional(z.string()),
+  modifiedBefore: z.optional(z.string()),
   query: z.optional(z.string()),
-  attachments: z.optional(z.array(ChatAttachmentRef$outboundSchema)),
-  filters: z.optional(Filters$outboundSchema),
+  attachments: z.optional(z.array(ChatAttachmentRefInput$outboundSchema)),
+  filters: z.optional(z.nullable(Filters$outboundSchema)),
   answers: z.optional(z.string()),
   modelKey: z.optional(z.string()),
   modelName: z.optional(z.string()),

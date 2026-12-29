@@ -6,14 +6,14 @@ import * as z from "zod/v4-mini";
 import { ClosedEnum } from "../types/enums.js";
 
 /**
- * 'sync' flips data synchronization; 'agent' flips use by agents
+ * 'sync' is data synchronization; 'agent' is use by agents
  */
 export const ConnectorToggleRequestType = {
   Sync: "sync",
   Agent: "agent",
 } as const;
 /**
- * 'sync' flips data synchronization; 'agent' flips use by agents
+ * 'sync' is data synchronization; 'agent' is use by agents
  */
 export type ConnectorToggleRequestType = ClosedEnum<
   typeof ConnectorToggleRequestType
@@ -21,13 +21,26 @@ export type ConnectorToggleRequestType = ClosedEnum<
 
 export type ConnectorToggleRequest = {
   /**
-   * 'sync' flips data synchronization; 'agent' flips use by agents
+   * 'sync' is data synchronization; 'agent' is use by agents
    */
   type: ConnectorToggleRequestType;
+  /**
+   * The state wanted. Omitted, the current state is flipped.
+   */
+  enabled?: boolean | undefined;
   /**
    * When turning sync on, start from scratch
    */
   fullSync?: boolean | undefined;
+  /**
+   * Turning sync off only so a configuration change can be saved. This off's own marker hides nothing
+   *
+   * @remarks
+   * for 30 minutes, whatever `recordsWhenOff` says; after that, a connector still off is treated as
+   * turned off, and `recordsWhenOff` applies. It does not override another reason to hide: with `hide`,
+   * a connector an admin turned off, or whose sign-in was rejected more than a day ago, stays hidden.
+   */
+  forConfigSave?: boolean | undefined;
   /**
    * Local FS only
    */
@@ -46,7 +59,9 @@ export const ConnectorToggleRequestType$outboundSchema: z.ZodMiniEnum<
 /** @internal */
 export type ConnectorToggleRequest$Outbound = {
   type: string;
+  enabled?: boolean | undefined;
   fullSync: boolean;
+  forConfigSave: boolean;
   deviceId?: string | undefined;
   deviceName?: string | undefined;
 };
@@ -57,7 +72,9 @@ export const ConnectorToggleRequest$outboundSchema: z.ZodMiniType<
   ConnectorToggleRequest
 > = z.object({
   type: ConnectorToggleRequestType$outboundSchema,
+  enabled: z.optional(z.boolean()),
   fullSync: z._default(z.boolean(), false),
+  forConfigSave: z._default(z.boolean(), false),
   deviceId: z.optional(z.string()),
   deviceName: z.optional(z.string()),
 });

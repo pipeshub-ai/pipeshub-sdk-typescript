@@ -31,11 +31,17 @@ import { Result } from "../types/fp.js";
  * Update OAuth configuration
  *
  * @remarks
- * Update an OAuth configuration.<br><br>
- * <b>Admin Only:</b><br>
+ * Update an OAuth configuration.
+ *
+ * **Admin Only:**
+ *
  * Only an admin can update, including apps another admin created.
  *
- * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
+ * **Interactive session only:**
+ *
+ * OAuth access tokens and personal access tokens are refused with `403`.
+ *
+ * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
 export function oAuthConfigurationUpdateOAuthConfig(
   client: PipeshubCore,
@@ -113,13 +119,13 @@ async function $do(
   }));
 
   const securityInput = await extractSecurity(client._options.security);
-  const requestSecurity = resolveGlobalSecurity(securityInput, [0, 1]);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,
     baseURL: options?.serverURL ?? client._baseURL ?? "",
     operationID: "updateOAuthConfig",
-    oAuth2Scopes: ["connector:write"],
+    oAuth2Scopes: null,
 
     resolvedSecurity: requestSecurity,
 
@@ -175,7 +181,7 @@ async function $do(
   >(
     M.json(200, operations.UpdateOAuthConfigResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 502, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

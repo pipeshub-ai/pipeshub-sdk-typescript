@@ -183,9 +183,9 @@ async function $do(
     | SDKValidationError
   >(
     M.nil(204, z.void()),
-    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
-    M.fail([404, "4XX"]),
+    M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 502, 503], errors.ErrorResponse$inboundSchema),
+    M.fail("4XX"),
     M.fail("5XX"),
     M.nil("default", z.void()),
   )(response, req, { extraFields: responseFields });

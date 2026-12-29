@@ -47,6 +47,31 @@ export const Role = {
 export type Role = OpenEnum<typeof Role>;
 
 /**
+ * The purge's progress on a deleted user.
+ */
+export type Purge = {
+  /**
+   * When the purge was asked for (epoch ms).
+   */
+  requestedAt?: number | undefined;
+  attempts?: number | undefined;
+  lastError?: string | undefined;
+  /**
+   * The admin who took over what the deleted user owned; absent when nobody could.
+   */
+  heirUserId?: string | undefined;
+};
+
+export type HarnessMemoryAgent = {
+  agentKey: string;
+  definitionVersion: number;
+  /**
+   * Epoch milliseconds, UTC
+   */
+  grantedAt: number;
+};
+
+/**
  * User record returned with a refreshed access token
  */
 export type RefreshTokenUser = {
@@ -114,6 +139,26 @@ export type RefreshTokenUser = {
    */
   deletedBy?: string | undefined;
   /**
+   * When the user was deleted; the purge runs once the grace window after it has passed.
+   */
+  deletedAt?: Date | undefined;
+  /**
+   * The purge's progress on a deleted user.
+   */
+  purge?: Purge | undefined;
+  /**
+   * The default chat's coding engine the user chose (ENGPICK): an engine kind or `none`; absent: the org's default
+   */
+  codingEngine?: string | undefined;
+  /**
+   * The user turned their own agent memory off (`PUT /agent-harness/memories/preference`); absent: on
+   */
+  harnessMemoryOff?: boolean | undefined;
+  /**
+   * Agents the user did not author that may read the user's memory, each for the agent version the user agreed to; absent: none
+   */
+  harnessMemoryAgents?: Array<HarnessMemoryAgent> | undefined;
+  /**
    * Base64-encoded data URI of the user's display picture
    */
   profilePicture?: string | null | undefined;
@@ -130,6 +175,44 @@ export const Kind$inboundSchema: z.ZodMiniType<Kind, unknown> = openEnums
 /** @internal */
 export const Role$inboundSchema: z.ZodMiniType<Role, unknown> = openEnums
   .inboundSchema(Role);
+
+/** @internal */
+export const Purge$inboundSchema: z.ZodMiniType<Purge, unknown> = z.object({
+  requestedAt: types.optional(types.number()),
+  attempts: types.optional(types.number()),
+  lastError: types.optional(types.string()),
+  heirUserId: types.optional(types.string()),
+});
+
+export function purgeFromJSON(
+  jsonString: string,
+): SafeParseResult<Purge, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => Purge$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'Purge' from JSON`,
+  );
+}
+
+/** @internal */
+export const HarnessMemoryAgent$inboundSchema: z.ZodMiniType<
+  HarnessMemoryAgent,
+  unknown
+> = z.object({
+  agentKey: types.string(),
+  definitionVersion: types.number(),
+  grantedAt: types.number(),
+});
+
+export function harnessMemoryAgentFromJSON(
+  jsonString: string,
+): SafeParseResult<HarnessMemoryAgent, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => HarnessMemoryAgent$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'HarnessMemoryAgent' from JSON`,
+  );
+}
 
 /** @internal */
 export const RefreshTokenUser$inboundSchema: z.ZodMiniType<
@@ -156,6 +239,13 @@ export const RefreshTokenUser$inboundSchema: z.ZodMiniType<
     hasLoggedIn: types.boolean(),
     isDeleted: types.boolean(),
     deletedBy: types.optional(types.string()),
+    deletedAt: types.optional(types.date()),
+    purge: types.optional(z.lazy(() => Purge$inboundSchema)),
+    codingEngine: types.optional(types.string()),
+    harnessMemoryOff: types.optional(types.boolean()),
+    harnessMemoryAgents: types.optional(
+      z.array(z.lazy(() => HarnessMemoryAgent$inboundSchema)),
+    ),
     profilePicture: z.optional(z.nullable(types.string())),
     slug: types.string(),
     createdAt: types.string(),

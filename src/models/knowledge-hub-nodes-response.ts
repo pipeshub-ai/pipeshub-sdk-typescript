@@ -67,10 +67,48 @@ export type KnowledgeHubNodesResponsePagination = {
    * @remarks
    * limited to spaces, folders or files, the matches found so far: it can
    * grow from page to page and is final once `hasNext` is false.
+   * Otherwise exact unless `totalCapped` is `true`. Counted on the first page
+   * and carried by the cursor, so it reflects access when it was counted: a
+   * later page carries that count even if the caller has since lost access to
+   * an item in it (the page's rows are always checked). The next page
+   * requested once the carried count is more than five minutes old counts
+   * again; nothing recounts between requests.
    */
   totalItems: number;
   /**
-   * Number of pages. `null` when the request pages by `cursor`.
+   * `true` when `totalItems` may not be exact. Only the PostgreSQL graph store
+   *
+   * @remarks
+   * sets it. Usually `totalItems` is then lower than the real number: the part
+   * of the count checked item by item stops at 10,000, or covers only part of a
+   * very large or slow-to-check connector, folder or group. In the sidebar
+   * (`onlyContainers`) it can rarely include an item that a finished check would
+   * leave out. Page with `hasNext` and `nextCursor`; don't use `totalItems` or
+   * `totalPages` to detect the end. Items counted another way, and totals across
+   * connectors, are added on top, so a capped total can exceed 10,000. The counts
+   * by type add up to `totalItems`. When `exactTotalAvailable` is `true`, the
+   * exact number can be asked for. Absent on older servers, which count exactly:
+   * treat a missing value as `false`.
+   */
+  totalCapped?: boolean | undefined;
+  /**
+   * `true` when `totalItems` is a quick count that may not be exact and every
+   *
+   * @remarks
+   * item can be counted on request: send the listing's first request again (its
+   * own filters, without `cursor` and `page`), with `include=exactTotal` and
+   * `limit=1`. That can take a few seconds, so show the
+   * page first. Its answer can still have `totalCapped` set, for example while
+   * a source is syncing. `false` while Exact Totals in All Records is off in Labs
+   * (`ENABLE_KH_EXACT_TOTALS`, the default). Absent on older servers: treat a
+   * missing value as `false`.
+   */
+  exactTotalAvailable?: boolean | undefined;
+  /**
+   * `ceil(totalItems / limit)` (0 when `totalItems` is 0). `null` when the request
+   *
+   * @remarks
+   * pages by `cursor`.
    */
   totalPages: number | null;
   hasNext: boolean;
@@ -148,6 +186,14 @@ export type KnowledgeHubNodesResponseApplied = {
   recordTypes: Array<string> | null;
   origins: Array<string> | null;
   connectorIds: Array<string> | null;
+  /**
+   * The author ids the listing used (the cursor's, when one was sent), as sent, whether or not an id names anyone. Absent or `null` when none.
+   */
+  authorIds?: Array<string> | null | undefined;
+  /**
+   * The last modified by ids the listing used (the cursor's, when one was sent), as sent, whether or not an id names anyone. Absent or `null` when none.
+   */
+  modifierIds?: Array<string> | null | undefined;
   indexingStatus: Array<string> | null;
   createdAt: CreatedAt | null;
   updatedAt: UpdatedAt | null;
@@ -211,11 +257,18 @@ export type Item = {
 };
 
 /**
- * Present when `include=counts`; otherwise `null`.
+ * Present when `include=counts`; otherwise `null`. Counted and carried with `pagination.totalItems`, also through pages that do not ask for them. A later page that asks for counts with a cursor that carries no per-type counts counts the whole result again, `totalItems` too.
  */
 export type Counts = {
   items: Array<Item>;
+  /**
+   * Total number of nodes; may not be exact when `capped` is `true`.
+   */
   total: number;
+  /**
+   * `true` when `total` and the counts may not be exact, as for `pagination.totalCapped`. Treat a missing value as `false`.
+   */
+  capped?: boolean | undefined;
 };
 
 /**
@@ -253,6 +306,18 @@ export type KnowledgeHubNodesResponse = {
    * Deepest a collection folder may be nested; a folder directly in the collection is depth 1.
    */
   maxFolderDepth: number;
+  /**
+   * Ids of the sources left out of this listing because their copy is not made yet (just connected, or right after an upgrade); the others are listed. Ask again in a moment. Absent when none.
+   */
+  notReady?: Array<string> | undefined;
+  /**
+   * `true` when nothing could be listed because the source is still being prepared (its copy is not finished yet):
+   *
+   * @remarks
+   * `items` is empty, the totals are 0 and there is no cursor to page on with. Ask again in a moment; the rows are
+   * listed once the copy is done. Absent otherwise.
+   */
+  preparing?: boolean | undefined;
   /**
    * Always `true` on HTTP 200. Failures use 4xx/5xx error envelopes, not this body shape.
    */
@@ -303,7 +368,7 @@ export type KnowledgeHubNodesResponse = {
    */
   breadcrumbs: Array<Breadcrumb> | null;
   /**
-   * Present when `include=counts`; otherwise `null`.
+   * Present when `include=counts`; otherwise `null`. Counted and carried with `pagination.totalItems`, also through pages that do not ask for them. A later page that asks for counts with a cursor that carries no per-type counts counts the whole result again, `totalItems` too.
    */
   counts: Counts | null;
   /**
@@ -358,6 +423,8 @@ export const KnowledgeHubNodesResponsePagination$inboundSchema: z.ZodMiniType<
   page: types.nullable(types.number()),
   limit: types.number(),
   totalItems: types.number(),
+  totalCapped: types.optional(types.boolean()),
+  exactTotalAvailable: types.optional(types.boolean()),
   totalPages: types.nullable(types.number()),
   hasNext: types.boolean(),
   hasPrev: types.boolean(),
@@ -439,6 +506,8 @@ export const KnowledgeHubNodesResponseApplied$inboundSchema: z.ZodMiniType<
   recordTypes: types.nullable(z.array(types.string())),
   origins: types.nullable(z.array(types.string())),
   connectorIds: types.nullable(z.array(types.string())),
+  authorIds: z.optional(z.nullable(z.array(types.string()))),
+  modifierIds: z.optional(z.nullable(z.array(types.string()))),
   indexingStatus: types.nullable(z.array(types.string())),
   createdAt: types.nullable(z.lazy(() => CreatedAt$inboundSchema)),
   updatedAt: types.nullable(z.lazy(() => UpdatedAt$inboundSchema)),
@@ -542,6 +611,7 @@ export function itemFromJSON(
 export const Counts$inboundSchema: z.ZodMiniType<Counts, unknown> = z.object({
   items: z.array(z.lazy(() => Item$inboundSchema)),
   total: types.number(),
+  capped: types.optional(types.boolean()),
 });
 
 export function countsFromJSON(
@@ -583,6 +653,8 @@ export const KnowledgeHubNodesResponse$inboundSchema: z.ZodMiniType<
 > = z.pipe(
   z.object({
     maxFolderDepth: types.number(),
+    notReady: types.optional(z.array(types.string())),
+    preparing: types.optional(types.boolean()),
     success: types.literal(true),
     error: types.nullable(types.string()),
     errorCode: z.optional(z.nullable(types.number())),

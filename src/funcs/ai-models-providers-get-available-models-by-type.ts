@@ -47,6 +47,9 @@ import { Result } from "../types/fp.js";
  *   `configuration.defaultReasoningEffort` (or, when that is unset, a
  *   top-level `defaultReasoningEffort`) holds a valid effort. It is left out
  *   when no default is stored.
+ * - `locality: local` is included on every model of an entry the admin
+ *   declared local (a model server on this deployment's private network).
+ *   It is left out otherwise.
  * - When no providers of the requested type are configured the endpoint still
  *   returns HTTP **200** with an empty `models` array — this is **not** an error.
  *
@@ -192,7 +195,7 @@ async function $do(
   >(
     M.json(200, operations.GetAvailableModelsByTypeResponse$inboundSchema),
     M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

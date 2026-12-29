@@ -7,6 +7,10 @@ import { safeParse } from "../lib/schemas.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
 import {
+  AccessNotices,
+  AccessNotices$inboundSchema,
+} from "./access-notices.js";
+import {
   AgentConversation,
   AgentConversation$inboundSchema,
 } from "./agent-conversation.js";
@@ -29,6 +33,21 @@ export type AgentAddMessageResponseMeta = {
    * Same value as the top-level `recordsUsed`.
    */
   recordsUsed: number;
+  /**
+   * Present only when a source the caller can reach is syncing or updating permissions, or the check of what the
+   *
+   * @remarks
+   * caller may read could not be made, so results may be incomplete. Codes only; the client words them. A notice
+   * names only a connector the caller can already see, never a record, container or person.
+   */
+  accessNotices?: Array<AccessNotices> | undefined;
+  /**
+   * Present (`true`) only when a search behind the answer was answered from a
+   *
+   * @remarks
+   * partial search, so the answer may be based on incomplete results.
+   */
+  searchDegraded?: boolean | undefined;
 };
 
 /**
@@ -63,6 +82,8 @@ export const AgentAddMessageResponseMeta$inboundSchema: z.ZodMiniType<
   timestamp: types.date(),
   duration: types.number(),
   recordsUsed: types.number(),
+  accessNotices: types.optional(z.array(AccessNotices$inboundSchema)),
+  searchDegraded: types.optional(types.boolean()),
 });
 
 export function agentAddMessageResponseMetaFromJSON(

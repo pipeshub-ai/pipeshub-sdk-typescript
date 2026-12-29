@@ -33,9 +33,30 @@ import { Result } from "../types/fp.js";
  *
  * **Usage:**
  *
- * - Pass the refresh token as a Bearer token in the Authorization header
+ * - Pass the refresh token as a Bearer token in the Authorization header, or (the web app)
+ *   send no Authorization header and let the browser send the HttpOnly `sessionCookie`
+ * - The cookie is read only from a page of this server: the `Origin` must be this server's
+ *   host, `FRONTEND_PUBLIC_URL` or an `ALLOWED_ORIGINS` entry, and a `Sec-Fetch-Site:
+ *   cross-site` request is refused (`403`). A bearer header is never origin-checked.
+ * - With a bearer refresh token and `x-pipeshub-session: cookie`, the token is also set as
+ *   the session cookie (how the web app moves a refresh token it kept in `localStorage`)
+ * - A refused cookie (`401`) is cleared in the answer
+ * - Any 4xx other than `429` is a refusal (`400` locked account, `401`, `403`): sign in again.
+ *   A `5xx` or `429` is no verdict: keep the session and retry (the web app does)
  * - Returns a new access token and basic user information
  * - The request body and query string are not read
+ *
+ * **Rotation:** a refresh replaces the refresh token. A cookie session gets the replacement as
+ * the cookie (`Set-Cookie`); a bearer client gets it as `refreshToken` in the body and must keep it.
+ * A bearer refresh rotates on an install with `PIPESHUB_HARDENED=true`, or when the client sends
+ * `x-pipeshub-refresh-rotation: 1`; otherwise (the compatibility profile, an upgraded install) the
+ * bearer token is kept, the answer has no `refreshToken`, and the same token works until it expires,
+ * as before rotation existed. A token its sign-in already replaced is judged as below either way.
+ * The replaced token is still answered for 60 seconds (another tab, a retry after a lost answer),
+ * with the current token. Presented after that, it ends the sign-in it belongs to (`401`, the cookie
+ * cleared, an `identity.session_replayed` entry on the organisation's audit chain): whoever holds
+ * either token must sign in again. A rotated token keeps the sign-in's original end; refreshing
+ * does not extend it.
  *
  * **Token Lifetimes:**
  *
@@ -46,7 +67,8 @@ import { Result } from "../types/fp.js";
  *
  * - Call this endpoint before the access token expires
  * - Store the new access token and continue using it for authenticated requests
- * - If refresh fails with 401, redirect user to login flow
+ * - If the refresh is refused (any 4xx other than `429`), redirect the user to the login flow;
+ *   after a `5xx` or `429`, keep the session and retry later
  */
 export function userAccountRefreshToken(
   client: PipeshubCore,
@@ -56,6 +78,7 @@ export function userAccountRefreshToken(
   Result<
     models.RefreshTokenResponse,
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -82,6 +105,7 @@ async function $do(
     Result<
       models.RefreshTokenResponse,
       | errors.ErrorResponse
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -106,6 +130,13 @@ async function $do(
         fieldName: "Authorization",
         type: "http:bearer",
         value: security?.scopedToken,
+      },
+    ],
+    [
+      {
+        fieldName: "__Host-pipeshub_refresh",
+        type: "apiKey:cookie",
+        value: security?.sessionCookie,
       },
     ],
   );
@@ -158,6 +189,7 @@ async function $do(
   const [result] = await M.match<
     models.RefreshTokenResponse,
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -168,7 +200,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.RefreshTokenResponse$inboundSchema),
-    M.jsonErr([400, 401], errors.ErrorResponse$inboundSchema),
+    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

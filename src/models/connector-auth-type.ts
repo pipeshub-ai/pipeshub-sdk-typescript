@@ -16,6 +16,7 @@ export const ConnectorAuthType = {
   BearerToken: "BEARER_TOKEN",
   BasicAuth: "BASIC_AUTH",
   AccessKey: "ACCESS_KEY",
+  KeyPair: "KEY_PAIR",
   IamRole: "IAM_ROLE",
   AccountKey: "ACCOUNT_KEY",
   ConnectionString: "CONNECTION_STRING",

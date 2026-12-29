@@ -10,15 +10,24 @@ import {
   AgentCapabilities$outboundSchema,
 } from "./agent-capabilities.js";
 import {
-  AppliedFilters,
-  AppliedFilters$Outbound,
-  AppliedFilters$outboundSchema,
+  AppliedFiltersInput,
+  AppliedFiltersInput$Outbound,
+  AppliedFiltersInput$outboundSchema,
 } from "./applied-filters.js";
 import {
-  ChatAttachmentRef,
-  ChatAttachmentRef$Outbound,
-  ChatAttachmentRef$outboundSchema,
+  AssistantHarness,
+  AssistantHarness$outboundSchema,
+} from "./assistant-harness.js";
+import {
+  ChatAttachmentRefInput,
+  ChatAttachmentRefInput$Outbound,
+  ChatAttachmentRefInput$outboundSchema,
 } from "./chat-attachment-ref.js";
+import {
+  ChatCommandInvocation,
+  ChatCommandInvocation$Outbound,
+  ChatCommandInvocation$outboundSchema,
+} from "./chat-command-invocation.js";
 import {
   Filters,
   Filters$Outbound,
@@ -29,23 +38,37 @@ import {
   ToolApprovalAnswer$Outbound,
   ToolApprovalAnswer$outboundSchema,
 } from "./tool-approval-answer.js";
+import {
+  TurnRunGates,
+  TurnRunGates$Outbound,
+  TurnRunGates$outboundSchema,
+} from "./turn-run-gates.js";
 
 /**
- * Execution mode. Scoped agent conversations support only `quick`.
+ * Execution mode. The server routes each turn: `quick`, `auto`,
  *
  * @remarks
- * Required on the `/stream` route; optional on the non-streaming
- * route.
+ * `react` and `deep` run on the durable agent harness when it is on
+ * for the organization; `planExecute` (old name `verification`) on
+ * the agent loop. Required on the `/stream` route; optional on the
+ * non-streaming route.
  */
 export const AgentAddMessageStreamRequestChatMode = {
   Quick: "quick",
+  Auto: "auto",
+  React: "react",
+  Deep: "deep",
+  PlanExecute: "planExecute",
+  Verification: "verification",
 } as const;
 /**
- * Execution mode. Scoped agent conversations support only `quick`.
+ * Execution mode. The server routes each turn: `quick`, `auto`,
  *
  * @remarks
- * Required on the `/stream` route; optional on the non-streaming
- * route.
+ * `react` and `deep` run on the durable agent harness when it is on
+ * for the organization; `planExecute` (old name `verification`) on
+ * the agent loop. Required on the `/stream` route; optional on the
+ * non-streaming route.
  */
 export type AgentAddMessageStreamRequestChatMode = ClosedEnum<
   typeof AgentAddMessageStreamRequestChatMode
@@ -91,6 +114,20 @@ export type AgentAddMessageStreamRequestKeywordSearchBudget = ClosedEnum<
 >;
 
 /**
+ * Experiment, for measuring retrieval on source code. `units` (the default, also when left out) searches every point an indexed code file has: one per function or class, plus the file's summary. `summary` searches a code file by its summary alone; the symbols inside it are not matched. Other records are searched the same either way, and what you may read does not change: the option only narrows the search. It applies to the semantic search, not to keyword (grep) or knowledge-graph results. In chat, `summary` runs the turn on the legacy chat loop, so it does not take the durable chat path; `units` and leaving it out route the turn as before. Until the code files already indexed have been prepared for it (a one-time job the indexing service runs after an upgrade), `summary` is refused rather than answered in part: `/search` and `/retrieve` and the non-streaming chat routes answer 422 with a message, and a chat stream ends with an error frame whose `code` is `code_vector_scope_not_ready`. Search without the option meanwhile. Text points of a code file written before block types were recorded are also left out of a `summary` search. Indexing the record again does not bring them back, because a block whose content is unchanged keeps its points: they come back only if that record's points are deleted before it is indexed again, or if the deployment keeps the old copy served while a re-index writes a new one (`INDEXING_KEEP_OLD_COPY`), which writes every point afresh.
+ */
+export const AgentAddMessageStreamRequestCodeVectorScope = {
+  Units: "units",
+  Summary: "summary",
+} as const;
+/**
+ * Experiment, for measuring retrieval on source code. `units` (the default, also when left out) searches every point an indexed code file has: one per function or class, plus the file's summary. `summary` searches a code file by its summary alone; the symbols inside it are not matched. Other records are searched the same either way, and what you may read does not change: the option only narrows the search. It applies to the semantic search, not to keyword (grep) or knowledge-graph results. In chat, `summary` runs the turn on the legacy chat loop, so it does not take the durable chat path; `units` and leaving it out route the turn as before. Until the code files already indexed have been prepared for it (a one-time job the indexing service runs after an upgrade), `summary` is refused rather than answered in part: `/search` and `/retrieve` and the non-streaming chat routes answer 422 with a message, and a chat stream ends with an error frame whose `code` is `code_vector_scope_not_ready`. Search without the option meanwhile. Text points of a code file written before block types were recorded are also left out of a `summary` search. Indexing the record again does not bring them back, because a block whose content is unchanged keeps its points: they come back only if that record's points are deleted before it is indexed again, or if the deployment keeps the old copy served while a re-index writes a new one (`INDEXING_KEEP_OLD_COPY`), which writes every point afresh.
+ */
+export type AgentAddMessageStreamRequestCodeVectorScope = ClosedEnum<
+  typeof AgentAddMessageStreamRequestCodeVectorScope
+>;
+
+/**
  * Reasoning effort for this turn, for models that support it. Stored on
  *
  * @remarks
@@ -117,10 +154,23 @@ export type AgentAddMessageStreamRequestReasoningEffort = ClosedEnum<
  * Request body for `POST /agents/{agentKey}/conversations/{conversationId}/messages/stream`.
  *
  * @remarks
- * `query` and `chatMode: quick` are required; all other fields are
- * optional overrides. Unknown fields are stripped during validation.
+ * `query` is required; `chatMode` defaults to `quick`, as on the
+ * non-streaming route. All other fields are optional overrides. Unknown fields are stripped during validation.
  */
 export type AgentAddMessageStreamRequest = {
+  /**
+   * Inside a project: the caller turned every one of the project's
+   *
+   * @remarks
+   * sources off. Empty `filters` then search only the project's own
+   * uploaded files instead of its whole scope. Left out, empty
+   * `filters` in a project mean the whole project. When the project
+   * can't be loaded for the turn, as after the caller lost access to
+   * it, no source is searched. Ignored outside a project, unless
+   * `appliedFilters.narrowed` is `true`: that question comes from a
+   * project the chat has left since, and no source is searched.
+   */
+  noSources?: boolean | undefined;
   /**
    * User follow-up prompt to append to the existing agent conversation.
    *
@@ -130,35 +180,45 @@ export type AgentAddMessageStreamRequest = {
    */
   query: string;
   /**
+   * Record ids (UUIDs) to limit this turn to, with everything under
+   *
+   * @remarks
+   * them. The same as listing them in `filters.records`; both lists
+   * are merged.
+   */
+  recordIds?: Array<string> | undefined;
+  /**
    * Optional retrieval scope (`apps` / `kb`) for this turn. Each id must
    *
    * @remarks
    * be a valid UUID. Omit to let the agent use its stored defaults;
    * send `{ "apps": [], "kb": [] }` to force no knowledge sources for this turn.
    */
-  filters?: Filters | undefined;
+  filters?: Filters | null | undefined;
   /**
    * UI filter state persisted on the saved user message. Not used for
    *
    * @remarks
    * retrieval and not forwarded to the upstream agent backend.
    */
-  appliedFilters?: AppliedFilters | undefined;
+  appliedFilters?: AppliedFiltersInput | undefined;
   /**
    * Uploaded attachments to ground this turn. Each entry references a
    *
    * @remarks
    * record id returned from the agent attachment upload endpoint.
    */
-  attachments?: Array<ChatAttachmentRef> | undefined;
+  attachments?: Array<ChatAttachmentRefInput> | undefined;
   /**
-   * Execution mode. Scoped agent conversations support only `quick`.
+   * Execution mode. The server routes each turn: `quick`, `auto`,
    *
    * @remarks
-   * Required on the `/stream` route; optional on the non-streaming
-   * route.
+   * `react` and `deep` run on the durable agent harness when it is on
+   * for the organization; `planExecute` (old name `verification`) on
+   * the agent loop. Required on the `/stream` route; optional on the
+   * non-streaming route.
    */
-  chatMode: AgentAddMessageStreamRequestChatMode;
+  chatMode?: AgentAddMessageStreamRequestChatMode | undefined;
   /**
    * AI model configuration id override for this turn. Omit to use the
    *
@@ -218,7 +278,7 @@ export type AgentAddMessageStreamRequest = {
    */
   agentCapabilities?: AgentCapabilities | undefined;
   /**
-   * Opt in to measurement frames on this stream: CUSTOM `retrieval_context` events naming the records and blocks that reached the model, and one CUSTOM `run_usage` event carrying the run's token totals and loop outcome. Identifiers only, never block text. Does not change the answer.
+   * Opt in to measurement frames on this stream: CUSTOM `retrieval_context` events naming the records and blocks that reached the model, and one CUSTOM `run_usage` event carrying the run's token totals and loop outcome. Identifiers only, never block text. Does not change the answer. Honoured only for an org admin or a service account, as their stored user record says; for anyone else, or when the role cannot be read in time, the flag is dropped and the turn is answered without the frames.
    */
   includeRetrievalContext?: boolean | undefined;
   /**
@@ -228,23 +288,89 @@ export type AgentAddMessageStreamRequest = {
     | AgentAddMessageStreamRequestKeywordSearchBudget
     | undefined;
   /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  createdAfter?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  createdBefore?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  modifiedAfter?: string | undefined;
+  /**
+   * A date bound on the source's own date, held by the turn's knowledge search and exact record query (a request filter, not
+   *
+   * @remarks
+   * something the model chooses). `YYYY-MM-DD` (a day in UTC: an `...After` bound starts it, a `...Before`
+   * bound includes all of it), or an ISO 8601 datetime with a timezone offset such as `2025-01-15T08:00:00-07:00`
+   * or `2025-01-15T00:00:00Z`. A datetime without an offset, any other text, year 0000, an `...After` bound later
+   * than its `...Before` bound, and an `...After` bound in the future (more than 5 minutes after the server's
+   * clock, so `createdAfter` of tomorrow in UTC) are refused with 400 and the message `<field> cannot be in the
+   * future.` for the last. A `...Before` bound in the future is accepted. `createdAfter` / `createdBefore` bound when the source record was
+   * created; `modifiedAfter` / `modifiedBefore` bound when it last changed. The same values `POST /search` takes.
+   */
+  modifiedBefore?: string | undefined;
+  /**
+   * Experiment, for measuring retrieval on source code. `units` (the default, also when left out) searches every point an indexed code file has: one per function or class, plus the file's summary. `summary` searches a code file by its summary alone; the symbols inside it are not matched. Other records are searched the same either way, and what you may read does not change: the option only narrows the search. It applies to the semantic search, not to keyword (grep) or knowledge-graph results. In chat, `summary` runs the turn on the legacy chat loop, so it does not take the durable chat path; `units` and leaving it out route the turn as before. Until the code files already indexed have been prepared for it (a one-time job the indexing service runs after an upgrade), `summary` is refused rather than answered in part: `/search` and `/retrieve` and the non-streaming chat routes answer 422 with a message, and a chat stream ends with an error frame whose `code` is `code_vector_scope_not_ready`. Search without the option meanwhile. Text points of a code file written before block types were recorded are also left out of a `summary` search. Indexing the record again does not bring them back, because a block whose content is unchanged keeps its points: they come back only if that record's points are deleted before it is indexed again, or if the deployment keeps the old copy served while a re-index writes a new one (`INDEXING_KEEP_OLD_COPY`), which writes every point afresh.
+   */
+  codeVectorScope?: AgentAddMessageStreamRequestCodeVectorScope | undefined;
+  /**
    * The person's answer to a tool approval card. The web app sends it with the query
    *
    * @remarks
    * `Tool approval: allow` or `Tool approval: deny`, and the request carries on the turn that
    * stopped on the card: the saved call runs (when allowed) and its result answers the call
    * the model made, in the same reply. The call is the one saved server-side when the card was
-   * shown (answerable for 15 minutes, settled once, bound to the asking user and
+   * shown (answerable for 60 minutes, settled once, bound to the asking user and
    * conversation); only its id and the answer travel here. A reply that answered a card
    * can't be regenerated.
    */
   toolApproval?: ToolApprovalAnswer | undefined;
   /**
-   * Client-generated identifier for this run. Send it here to enable
+   * Client-generated identifier for this turn. Send it here to enable
    *
    * @remarks
    * `POST /agents/{agentKey}/conversations/{conversationId}/cancel
    * {runId}` while the stream is still generating.
+   * It names the turn, not the run: when the durable harness serves
+   * the turn the server names the run itself (the `runId` in the
+   * stream's `conversation_created` and `RUN_STARTED` frames), and
+   * either id stops it. The same request sent again with the same
+   * `runId` is the same turn, not a second one: for an hour it is
+   * refused with `409`, unless the durable harness
+   * serves the turn. A request that was itself refused leaves its
+   * `runId` free. It is scoped to the
+   * caller: another user or org sending the same value gets a turn of
+   * its own and can stop nothing of yours.
    */
   runId?: string | undefined;
   /**
@@ -254,6 +380,58 @@ export type AgentAddMessageStreamRequest = {
    * the conversation's model info and forwarded to the AI backend.
    */
   reasoningEffort?: AgentAddMessageStreamRequestReasoningEffort | undefined;
+  /**
+   * Which harness a chat turn asks for; the server decides. `durable`: an
+   *
+   * @remarks
+   * assistant turn in `agent` mode asks for the durable agent harness,
+   * admitted when the organization's agent harness is on (Labs "Agent
+   * harness"); other modes ignore it. `legacy`: the person chose the
+   * classic chat (CTL-7). It is honoured for a conversation with no
+   * durable turns, unless the agent has an engine profile and so runs
+   * only on the harness. A conversation already on the harness stays
+   * there. Absent: the server's default for the turn.
+   */
+  harness?: AssistantHarness | undefined;
+  /**
+   * G-03..G-05: run gates for this turn, enforced by the agent harness where the thing they govern happens, never
+   *
+   * @remarks
+   * by the prompt. `dryRun`: reads run; every write, send, delete or other outside effect is recorded as what the
+   * run would have done and never made. `planApproval`: nothing but reads runs until a person approves the plan the
+   * run submits; a declined plan ends the run. `verify`: deterministic checks (a workspace file exists and opens,
+   * a JSON file matches a schema, every citation's quoted text is in its source, a command such as the tests exits
+   * 0) run when the run says it is done; the run's timeline reads `verified` or `unverified` with reasons. A gate
+   * only narrows what a run may do, so any sender may ask for one. A gated turn the harness does not serve is
+   * refused (409 `HTTP_AGENT_HARNESS_GATES_NEED_RUNTIME`), never run ungated on today's loop. Gates on a turn of an agent's
+   * conversation hold its helpers too (a dry run's sub-agents are dry runs). WP-64: a message that answers a question
+   * from a gated run is held to that run's gates; when today's loop would serve it (the agent runtime turned off
+   * for the workspace, a body the harness cannot take, admission unavailable) it is refused with 409
+   * `HTTP_AGENT_HARNESS_GATES_NEED_RUNTIME` ("This agent's safety settings need the agent runtime, which is turned
+   * off for this workspace. Ask an admin to turn it on."), or 503 `HTTP_AGENT_HARNESS_RUN_CONFIG_UNAVAILABLE`
+   * when that cannot be checked. A gated agent is refused the same way by today's loop itself.
+   */
+  gates?: TurnRunGates | undefined;
+  /**
+   * Run one of the caller's /commands (SLASH1): a skill marked usable as a
+   *
+   * @remarks
+   * command (`GET /skills?invocation=user` lists them). The server expands
+   * it before the turn reaches any executor, so `query` becomes the
+   * expanded text and the conversation records the command, its version
+   * and arguments. When `command` is set, `query` must be empty or the
+   * command as typed (`/name args`). Plain-text clients may instead send
+   * `query` starting with `/name`; text that names none of the caller's
+   * commands is sent as text. Errors carry `error.code`: HTTP 404
+   * `HTTP_COMMAND_NOT_FOUND`; HTTP 400 `HTTP_COMMAND_ARGUMENT_MISSING` or
+   * `HTTP_COMMAND_ARGUMENT_INVALID` (the message names the arguments at fault),
+   * `HTTP_COMMAND_TOO_LONG`,
+   * `HTTP_COMMAND_NOT_APPROVED` (the safety check held the skill back) or
+   * `HTTP_COMMAND_SAVED_BY_AGENT` (it holds text an agent saved, or whose sources aren't known: ask for it
+   * by name in a message instead). HTTP 503 means the command can't
+   * be expanded or its skill can't be checked right now; send it again.
+   */
+  command?: ChatCommandInvocation | undefined;
 };
 
 /** @internal */
@@ -272,6 +450,12 @@ export const AgentAddMessageStreamRequestKeywordSearchBudget$outboundSchema:
     .enum(AgentAddMessageStreamRequestKeywordSearchBudget);
 
 /** @internal */
+export const AgentAddMessageStreamRequestCodeVectorScope$outboundSchema:
+  z.ZodMiniEnum<typeof AgentAddMessageStreamRequestCodeVectorScope> = z.enum(
+    AgentAddMessageStreamRequestCodeVectorScope,
+  );
+
+/** @internal */
 export const AgentAddMessageStreamRequestReasoningEffort$outboundSchema:
   z.ZodMiniEnum<typeof AgentAddMessageStreamRequestReasoningEffort> = z.enum(
     AgentAddMessageStreamRequestReasoningEffort,
@@ -279,11 +463,13 @@ export const AgentAddMessageStreamRequestReasoningEffort$outboundSchema:
 
 /** @internal */
 export type AgentAddMessageStreamRequest$Outbound = {
+  noSources?: boolean | undefined;
   query: string;
-  filters?: Filters$Outbound | undefined;
-  appliedFilters?: AppliedFilters$Outbound | undefined;
-  attachments?: Array<ChatAttachmentRef$Outbound> | undefined;
-  chatMode: string;
+  recordIds?: Array<string> | undefined;
+  filters?: Filters$Outbound | null | undefined;
+  appliedFilters?: AppliedFiltersInput$Outbound | undefined;
+  attachments?: Array<ChatAttachmentRefInput$Outbound> | undefined;
+  chatMode?: string | undefined;
   modelKey?: string | undefined;
   modelName?: string | undefined;
   modelFriendlyName?: string | undefined;
@@ -294,9 +480,17 @@ export type AgentAddMessageStreamRequest$Outbound = {
   agentCapabilities?: AgentCapabilities$Outbound | undefined;
   includeRetrievalContext: boolean;
   keywordSearchBudget?: string | undefined;
+  createdAfter?: string | undefined;
+  createdBefore?: string | undefined;
+  modifiedAfter?: string | undefined;
+  modifiedBefore?: string | undefined;
+  codeVectorScope?: string | undefined;
   toolApproval?: ToolApprovalAnswer$Outbound | undefined;
   runId?: string | undefined;
   reasoningEffort?: string | undefined;
+  harness?: string | undefined;
+  gates?: TurnRunGates$Outbound | undefined;
+  command?: ChatCommandInvocation$Outbound | undefined;
 };
 
 /** @internal */
@@ -304,11 +498,13 @@ export const AgentAddMessageStreamRequest$outboundSchema: z.ZodMiniType<
   AgentAddMessageStreamRequest$Outbound,
   AgentAddMessageStreamRequest
 > = z.object({
+  noSources: z.optional(z.boolean()),
   query: z.string(),
-  filters: z.optional(Filters$outboundSchema),
-  appliedFilters: z.optional(AppliedFilters$outboundSchema),
-  attachments: z.optional(z.array(ChatAttachmentRef$outboundSchema)),
-  chatMode: AgentAddMessageStreamRequestChatMode$outboundSchema,
+  recordIds: z.optional(z.array(z.string())),
+  filters: z.optional(z.nullable(Filters$outboundSchema)),
+  appliedFilters: z.optional(AppliedFiltersInput$outboundSchema),
+  attachments: z.optional(z.array(ChatAttachmentRefInput$outboundSchema)),
+  chatMode: z.optional(AgentAddMessageStreamRequestChatMode$outboundSchema),
   modelKey: z.optional(z.string()),
   modelName: z.optional(z.string()),
   modelFriendlyName: z.optional(z.string()),
@@ -321,11 +517,21 @@ export const AgentAddMessageStreamRequest$outboundSchema: z.ZodMiniType<
   keywordSearchBudget: z.optional(
     AgentAddMessageStreamRequestKeywordSearchBudget$outboundSchema,
   ),
+  createdAfter: z.optional(z.string()),
+  createdBefore: z.optional(z.string()),
+  modifiedAfter: z.optional(z.string()),
+  modifiedBefore: z.optional(z.string()),
+  codeVectorScope: z.optional(
+    AgentAddMessageStreamRequestCodeVectorScope$outboundSchema,
+  ),
   toolApproval: z.optional(ToolApprovalAnswer$outboundSchema),
   runId: z.optional(z.string()),
   reasoningEffort: z.optional(
     AgentAddMessageStreamRequestReasoningEffort$outboundSchema,
   ),
+  harness: z.optional(AssistantHarness$outboundSchema),
+  gates: z.optional(TurnRunGates$outboundSchema),
+  command: z.optional(ChatCommandInvocation$outboundSchema),
 });
 
 export function agentAddMessageStreamRequestToJSON(

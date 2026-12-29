@@ -67,6 +67,9 @@ import { isReadableStream } from "../types/streams.js";
  *
  * Use `files_metadata` to provide additional info like file paths and last modified timestamps.
  * A path with folders (`docs/2026/a.txt`) creates those folders, as a folder upload does.
+ * A path with a folder that is `.`, `..` or blank (`../a.txt`, `docs/ /a.txt`), or with an empty
+ * segment (`docs//a.txt`, `/a.txt`), creates nothing: every file in the request is reported as
+ * `file:failed`.
  *
  * **Rejected files**
  *
@@ -114,6 +117,7 @@ export function knowledgeBaseUploadRecords(
   Result<
     EventStream<models.UploadStreamSSEEvent>,
     | errors.ErrorResponse
+    | errors.UploadRecordsTooManyRequests
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -140,6 +144,7 @@ async function $do(
     Result<
       EventStream<models.UploadStreamSSEEvent>,
       | errors.ErrorResponse
+      | errors.UploadRecordsTooManyRequests
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -281,6 +286,7 @@ async function $do(
   const [result] = await M.match<
     EventStream<models.UploadStreamSSEEvent>,
     | errors.ErrorResponse
+    | errors.UploadRecordsTooManyRequests
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -305,10 +311,11 @@ async function $do(
       ),
     ),
     M.jsonErr(
-      [400, 401, 403, 404, 409, 429],
+      [400, 401, 403, 404, 409, 413, 424],
       errors.ErrorResponse$inboundSchema,
     ),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.UploadRecordsTooManyRequests$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

@@ -40,6 +40,7 @@ export function userAccountSendPasswordSetupEmail(
   Result<
     operations.SendPasswordSetupEmailResponse,
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -64,6 +65,7 @@ async function $do(
     Result<
       operations.SendPasswordSetupEmailResponse,
       | errors.ErrorResponse
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -133,6 +135,7 @@ async function $do(
   const [result] = await M.match<
     operations.SendPasswordSetupEmailResponse,
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -143,7 +146,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, operations.SendPasswordSetupEmailResponse$inboundSchema),
-    M.jsonErr([400, 401, 404, 429], errors.ErrorResponse$inboundSchema),
+    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

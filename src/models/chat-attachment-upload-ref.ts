@@ -40,7 +40,7 @@ export type ChatAttachmentUploadRef = {
    */
   virtualRecordId: string;
   /**
-   * Backend-reported parsing mode used for the attachment (e.g. `pdfplumber`, `docling`, `csv_lightweight`).
+   * Backend-reported parsing mode used for the attachment (e.g. `pdfplumber`, `docling`, `csv_lightweight`, `presentation` for a .pptx or .ppt).
    */
   parseMode?: string | undefined;
   /**

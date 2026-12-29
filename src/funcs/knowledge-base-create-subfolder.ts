@@ -62,7 +62,7 @@ import { Result } from "../types/fp.js";
  * refused with `400`.
  *
  * **Access:** a caller with no role on the knowledge base gets `404`
- * (`Knowledge base <kbId> not found`), a `READER` gets `403`.
+ * (`Knowledge base not found`), a `READER` gets `403`.
  *
  * **Response:** Returns `id` and `name` for the created folder.
  *

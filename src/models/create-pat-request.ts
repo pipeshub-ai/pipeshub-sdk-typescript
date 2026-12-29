@@ -4,36 +4,35 @@
 
 import * as z from "zod/v4-mini";
 import { ClosedEnum } from "../types/enums.js";
-import { smartUnion } from "../types/smart-union.js";
 import {
   KnowledgeLimit,
   KnowledgeLimit$Outbound,
   KnowledgeLimit$outboundSchema,
 } from "./knowledge-limit.js";
 
-export const ExpiryDaysNever = {
-  Never: "never",
-} as const;
-export type ExpiryDaysNever = ClosedEnum<typeof ExpiryDaysNever>;
-
-export const ExpiryDaysEnum = {
+/**
+ * Token lifetime in days. Defaults to `30` if omitted. Any other
+ *
+ * @remarks
+ * value, including `"never"`, `null` and the string `"30"`, is a
+ * `400` validation error. Tokens created earlier keep the
+ * expiry they were issued with.
+ */
+export const ExpiryDays = {
+  Seven: 7,
   Thirty: 30,
   Ninety: 90,
   ThreeHundredAndSixtyFive: 365,
 } as const;
-export type ExpiryDaysEnum = ClosedEnum<typeof ExpiryDaysEnum>;
-
 /**
- * Token lifetime. Defaults to `30` if omitted — a token minted
+ * Token lifetime in days. Defaults to `30` if omitted. Any other
  *
  * @remarks
- * without an explicit choice shouldn't default to the longest
- * lifetime. `"never"` is stored as a ~100-year expiry (the
- * underlying schema field is required and TTL-indexed, so there's
- * no literal null option). Any other value, including `null` and the
- * string `"30"`, is a `400` validation error.
+ * value, including `"never"`, `null` and the string `"30"`, is a
+ * `400` validation error. Tokens created earlier keep the
+ * expiry they were issued with.
  */
-export type ExpiryDays = ExpiryDaysEnum | ExpiryDaysNever;
+export type ExpiryDays = ClosedEnum<typeof ExpiryDays>;
 
 /**
  * Request to create a personal access token (`createPatTokenSchema` in `pat.validators.ts`).
@@ -47,24 +46,24 @@ export type CreatePatRequest = {
    */
   name: string;
   /**
-   * Scopes to grant, validated against the org's configured `MCP_SCOPES`
+   * Scopes to grant. Each must be one an OAuth app registered by the
    *
    * @remarks
-   * (not the full role-aware OAuth-app scope set). Defaults to every
-   * scope in `MCP_SCOPES` if omitted.
+   * caller may carry (admin-only scopes for org admins only), and not a
+   * scope from the stock `MCP_SCOPES` list that the instance's
+   * `MCP_SCOPES` leaves out. Defaults to the instance's `MCP_SCOPES`,
+   * cut to those, if omitted.
    */
   scopes?: Array<string> | undefined;
   /**
-   * Token lifetime. Defaults to `30` if omitted — a token minted
+   * Token lifetime in days. Defaults to `30` if omitted. Any other
    *
    * @remarks
-   * without an explicit choice shouldn't default to the longest
-   * lifetime. `"never"` is stored as a ~100-year expiry (the
-   * underlying schema field is required and TTL-indexed, so there's
-   * no literal null option). Any other value, including `null` and the
-   * string `"30"`, is a `400` validation error.
+   * value, including `"never"`, `null` and the string `"30"`, is a
+   * `400` validation error. Tokens created earlier keep the
+   * expiry they were issued with.
    */
-  expiryDays?: ExpiryDaysEnum | ExpiryDaysNever | undefined;
+  expiryDays?: ExpiryDays | undefined;
   /**
    * What a connected app may see: an OAuth app's limit is picked by its
    *
@@ -73,39 +72,23 @@ export type CreatePatRequest = {
    * token's by its owner. Search, chat, agent chat and every record read by
    * id stay inside it, and inside the connecting user's own permissions.
    * Omit it for everything the user can see. Sent, it must name at least one id and at
-   * most 50 in all, since it is signed into every token the app gets.
+   * most 50 in all, since it is signed into every token the app gets. A
+   * personal access token's owner can change its limit later with
+   * `PATCH /personal-access-tokens/{tokenId}`; the stored limit, not the
+   * signed one, is then what the token can reach.
    */
   knowledgeLimit?: KnowledgeLimit | undefined;
 };
 
 /** @internal */
-export const ExpiryDaysNever$outboundSchema: z.ZodMiniEnum<
-  typeof ExpiryDaysNever
-> = z.enum(ExpiryDaysNever);
-
-/** @internal */
-export const ExpiryDaysEnum$outboundSchema: z.ZodMiniEnum<
-  typeof ExpiryDaysEnum
-> = z.enum(ExpiryDaysEnum);
-
-/** @internal */
-export type ExpiryDays$Outbound = number | string;
-
-/** @internal */
-export const ExpiryDays$outboundSchema: z.ZodMiniType<
-  ExpiryDays$Outbound,
-  ExpiryDays
-> = smartUnion([ExpiryDaysEnum$outboundSchema, ExpiryDaysNever$outboundSchema]);
-
-export function expiryDaysToJSON(expiryDays: ExpiryDays): string {
-  return JSON.stringify(ExpiryDays$outboundSchema.parse(expiryDays));
-}
+export const ExpiryDays$outboundSchema: z.ZodMiniEnum<typeof ExpiryDays> = z
+  .enum(ExpiryDays);
 
 /** @internal */
 export type CreatePatRequest$Outbound = {
   name: string;
   scopes?: Array<string> | undefined;
-  expiryDays?: number | string | undefined;
+  expiryDays: number;
   knowledgeLimit?: KnowledgeLimit$Outbound | undefined;
 };
 
@@ -116,9 +99,7 @@ export const CreatePatRequest$outboundSchema: z.ZodMiniType<
 > = z.object({
   name: z.string(),
   scopes: z.optional(z.array(z.string())),
-  expiryDays: z.optional(
-    smartUnion([ExpiryDaysEnum$outboundSchema, ExpiryDaysNever$outboundSchema]),
-  ),
+  expiryDays: z._default(ExpiryDays$outboundSchema, 30),
   knowledgeLimit: z.optional(KnowledgeLimit$outboundSchema),
 });
 

@@ -31,6 +31,7 @@ import {
   FollowUpQuestion,
   FollowUpQuestion$inboundSchema,
 } from "./follow-up-question.js";
+import { HiddenAnswer, HiddenAnswer$inboundSchema } from "./hidden-answer.js";
 import {
   MessageFeedback,
   MessageFeedback$inboundSchema,
@@ -48,6 +49,11 @@ import {
   RedactedSource,
   RedactedSource$inboundSchema,
 } from "./redacted-source.js";
+import { RunOutcome, RunOutcome$inboundSchema } from "./run-outcome.js";
+import {
+  UnavailableTool,
+  UnavailableTool$inboundSchema,
+} from "./unavailable-tool.js";
 
 export const AgentConversationDetailMessageMessageType = {
   UserQuery: "user_query",
@@ -143,6 +149,39 @@ export type AgentConversationDetailMessageMetadata = {
 };
 
 /**
+ * Set on an answer whose run was cut short (BUDGETEND) and answered from what it had gathered:
+ *
+ * @remarks
+ * the spending limit (`budget`), the turn limit (`turns`) or the working time (`time`) ran out,
+ * its steps repeated without progress (`stall`), a model provider stayed unavailable
+ * (`provider`), the coding engine ended on an error of its own (`engine_error`), or a model
+ * request was blocked because it looked like it carried a secret (`secret_blocked`). The web
+ * app and the Slack bot show a notice with the answer.
+ */
+export const AgentConversationDetailMessageTruncatedBy = {
+  Budget: "budget",
+  Turns: "turns",
+  Time: "time",
+  Stall: "stall",
+  Provider: "provider",
+  EngineError: "engine_error",
+  SecretBlocked: "secret_blocked",
+} as const;
+/**
+ * Set on an answer whose run was cut short (BUDGETEND) and answered from what it had gathered:
+ *
+ * @remarks
+ * the spending limit (`budget`), the turn limit (`turns`) or the working time (`time`) ran out,
+ * its steps repeated without progress (`stall`), a model provider stayed unavailable
+ * (`provider`), the coding engine ended on an error of its own (`engine_error`), or a model
+ * request was blocked because it looked like it carried a secret (`secret_blocked`). The web
+ * app and the Slack bot show a notice with the answer.
+ */
+export type AgentConversationDetailMessageTruncatedBy = OpenEnum<
+  typeof AgentConversationDetailMessageTruncatedBy
+>;
+
+/**
  * Message shape returned by `GET /agents/{agentKey}/conversations/{conversationId}`.
  *
  * @remarks
@@ -151,6 +190,10 @@ export type AgentConversationDetailMessageMetadata = {
  */
 export type AgentConversationDetailMessage = {
   id?: string | undefined;
+  /**
+   * Version of the stored message shape.
+   */
+  schemaVersion?: number | undefined;
   messageType?: AgentConversationDetailMessageMessageType | undefined;
   content?: string | undefined;
   contentFormat?: AgentConversationDetailMessageContentFormat | undefined;
@@ -166,6 +209,16 @@ export type AgentConversationDetailMessage = {
    * This field is now optional and nullable; it was previously always present and non-nullable. Treat a missing or `null` value as "no confidence reported" and guard before using it. Change effective in SDK v1.3.0 (v1.2.0 and earlier always populated it).
    */
   confidence?: Confidence | null | undefined;
+  /**
+   * Present only on a `bot_response` that used a record since deleted (it cited or read it): the answer
+   *
+   * @remarks
+   * was removed whole. Its `content`, text parts, reasoning, follow-up questions and references are
+   * empty, and any citation left names only the deleted record. The question it answered is unchanged;
+   * ask it again to answer from the sources there are now. Where the answer is also withheld from the
+   * reader, it comes with `answerHidden` (reason `deleted`) and `content` is that notice.
+   */
+  sourceRemoved?: true | undefined;
   followUpQuestions?: Array<FollowUpQuestion> | undefined;
   feedback?: Array<MessageFeedback> | undefined;
   /**
@@ -197,20 +250,133 @@ export type AgentConversationDetailMessage = {
    */
   parts?: Array<MessagePart> | undefined;
   /**
+   * The durable run that wrote this answer, always a run of this
+   *
+   * @remarks
+   * conversation; absent on copied messages.
+   */
+  runId?: string | undefined;
+  /**
+   * Copied from another conversation by a fork: its saved steps are
+   *
+   * @remarks
+   * kept, but it names none of the original's runs.
+   */
+  copied?: boolean | undefined;
+  /**
+   * On a question: the caller's own user id, when they asked it. Absent on
+   *
+   * @remarks
+   * another person's question.
+   */
+  authorUserId?: string | undefined;
+  /**
+   * On an answer, error or tool turn: the caller's own user id, when they
+   *
+   * @remarks
+   * asked for it. Absent on a turn another person asked for.
+   */
+  requestedBy?: string | undefined;
+  /**
+   * The `_id` of the question this turn answers.
+   */
+  inReplyTo?: string | undefined;
+  /**
+   * Opaque version of an answer's or error's stored text. It changes when
+   *
+   * @remarks
+   * the text does; compare it for equality only.
+   */
+  labelVer?: string | undefined;
+  /**
+   * Present on an assistant message whose answer is withheld from the reader,
+   *
+   * @remarks
+   * and on the `tool_call` rows of that answer's turn.
+   * An answer is shown only while its reader can read every record it used
+   * (citations, attachments, reference data, applied filters). If any one is
+   * out of reach, the whole answer is replaced: `content` carries a short
+   * notice, and citations, attachments, reference data, follow-up questions,
+   * reasoning, tools and parts are empty. The user's own question is kept.
+   * Ask the question again to get an answer built from what the reader can
+   * read now.
+   *
+   * A token limited to some knowledge is held closer: an answer it did not
+   * ask for with that same limit is judged by every record its run read,
+   * cited or not, and one that names no source is withheld.
+   */
+  answerHidden?: HiddenAnswer | undefined;
+  /**
+   * On another person's answer: true when its reasoning, tool steps or
+   *
+   * @remarks
+   * tool results were left out of this view. Only its asker sees them.
+   * Absent when there were none, and on the asker's own answers.
+   */
+  activityWithheld?: boolean | undefined;
+  /**
+   * Tools the agent has that the requester could not use on this turn
+   *
+   * @remarks
+   * (not set up, not signed in, or removed) and the answer needed: its
+   * run called their stubs. Absent when there were none.
+   */
+  unavailableTools?: Array<UnavailableTool> | undefined;
+  /**
    * AI model configuration recorded against a conversation or message.
    */
   modelInfo?: ConversationModelInfo | undefined;
   /**
-   * Rich filter state selected by the user, used for display and persistence only.
+   * Rich filter state selected by the user, for display and persistence. Of a request only
    *
    * @remarks
+   * `narrowed` reaches a search, beside `noSources`.
    * This mirrors the active selection shown in the UI and is distinct from the
    * machine-readable `filters` field used for retrieval scoping.
+   * On a saved user message it is what the request sent as `appliedFilters`, with its `recordIds` among `records`. When the
+   * request sent none, it holds the ids the turn was narrowed to in `filters`, without
+   * names, and it is absent when the request sent no `filters` either (in an agent chat:
+   * the agent's own knowledge). A list the request left out stays absent (in an agent
+   * chat: the agent's own sources of that kind, unless the scope selects record groups,
+   * folders or records: then a left-out `apps` or `kb` is none of that kind, and the
+   * lists sent are kept); an empty list stays empty (none of that kind). Its nodes may hold only `id`; such a node is accepted back on a later
+   * request.
    */
   appliedFilters?: AppliedFilters | undefined;
   metadata?: AgentConversationDetailMessageMetadata | undefined;
   createdAt?: Date | undefined;
   updatedAt?: Date | undefined;
+  /**
+   * Present only on an `error` message: the machine code of why the answer failed. When the AI service refused with a code (an upper-case code such as `AI_MODE_AGENTS_OFF` or `AI_MODE_PLACEMENT_REFUSED`), the same request gets the same refusal, so clients should not offer to try again; `content` says what to do instead.
+   *
+   * @remarks
+   *
+   * A model call that failed has a lower-case code, among them:
+   * - `model_timeout` / `model_timeout_cpu`: the model did not start answering in time.
+   * - `answer_cut_off` / `answer_cut_off_cpu`: the model stopped mid-answer. `content` is the part it had written, not an error sentence; show it as cut off, never as a complete answer. The conversation's `failReason` holds a fixed sentence, never this text.
+   * - `model_busy` / `model_busy_cpu`: every slot of the local model stayed busy past the call's time limit.
+   * - `model_unreachable`: the connection to the model's server never opened.
+   * The `_cpu` forms are the same failures in the Private CPU mode, which is meant for evaluation; their wording points at a GPU deployment. Trying again can help with any of these.
+   */
+  errorCode?: string | undefined;
+  /**
+   * Set on an answer whose run was cut short (BUDGETEND) and answered from what it had gathered:
+   *
+   * @remarks
+   * the spending limit (`budget`), the turn limit (`turns`) or the working time (`time`) ran out,
+   * its steps repeated without progress (`stall`), a model provider stayed unavailable
+   * (`provider`), the coding engine ended on an error of its own (`engine_error`), or a model
+   * request was blocked because it looked like it carried a secret (`secret_blocked`). The web
+   * app and the Slack bot show a notice with the answer.
+   */
+  truncatedBy?: AgentConversationDetailMessageTruncatedBy | undefined;
+  /**
+   * How the run that wrote this answer ended. Set on an answer from a durable run; absent on
+   *
+   * @remarks
+   * older answers.
+   */
+  runOutcome?: RunOutcome | undefined;
 };
 
 /** @internal */
@@ -323,12 +489,18 @@ export function agentConversationDetailMessageMetadataFromJSON(
 }
 
 /** @internal */
+export const AgentConversationDetailMessageTruncatedBy$inboundSchema:
+  z.ZodMiniType<AgentConversationDetailMessageTruncatedBy, unknown> = openEnums
+    .inboundSchema(AgentConversationDetailMessageTruncatedBy);
+
+/** @internal */
 export const AgentConversationDetailMessage$inboundSchema: z.ZodMiniType<
   AgentConversationDetailMessage,
   unknown
 > = z.pipe(
   z.object({
     _id: types.optional(types.string()),
+    schemaVersion: types.optional(types.number()),
     messageType: types.optional(
       AgentConversationDetailMessageMessageType$inboundSchema,
     ),
@@ -345,6 +517,7 @@ export const AgentConversationDetailMessage$inboundSchema: z.ZodMiniType<
       ),
     ),
     confidence: z.optional(z.nullable(Confidence$inboundSchema)),
+    sourceRemoved: types.optional(types.literal(true)),
     followUpQuestions: types.optional(z.array(FollowUpQuestion$inboundSchema)),
     feedback: types.optional(z.array(MessageFeedback$inboundSchema)),
     referenceData: types.optional(
@@ -359,6 +532,15 @@ export const AgentConversationDetailMessage$inboundSchema: z.ZodMiniType<
     tools: types.optional(z.array(MessageToolCall$inboundSchema)),
     reasoning: types.optional(z.array(MessageReasoningTurn$inboundSchema)),
     parts: types.optional(z.array(MessagePart$inboundSchema)),
+    runId: types.optional(types.string()),
+    copied: types.optional(types.boolean()),
+    authorUserId: types.optional(types.string()),
+    requestedBy: types.optional(types.string()),
+    inReplyTo: types.optional(types.string()),
+    labelVer: types.optional(types.string()),
+    answerHidden: types.optional(HiddenAnswer$inboundSchema),
+    activityWithheld: types.optional(types.boolean()),
+    unavailableTools: types.optional(z.array(UnavailableTool$inboundSchema)),
     modelInfo: types.optional(ConversationModelInfo$inboundSchema),
     appliedFilters: types.optional(AppliedFilters$inboundSchema),
     metadata: types.optional(
@@ -366,6 +548,11 @@ export const AgentConversationDetailMessage$inboundSchema: z.ZodMiniType<
     ),
     createdAt: types.optional(types.date()),
     updatedAt: types.optional(types.date()),
+    errorCode: types.optional(types.string()),
+    truncatedBy: types.optional(
+      AgentConversationDetailMessageTruncatedBy$inboundSchema,
+    ),
+    runOutcome: types.optional(RunOutcome$inboundSchema),
   }),
   z.transform((v) => {
     return remap$(v, {

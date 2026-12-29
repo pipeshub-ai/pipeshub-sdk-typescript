@@ -1,6 +1,9 @@
 # AuthenticateFinalResponse
 
-All authentication steps complete; JWT tokens returned
+All authentication steps complete. The access token is in the body; the refresh token is
+in the body (`refreshToken`) unless the request sent `x-pipeshub-session: cookie`, in which
+case it is set as the HttpOnly session cookie and the body says `session: cookie` instead.
+
 
 ## Example Usage
 
@@ -10,14 +13,14 @@ import { AuthenticateFinalResponse } from "@pipeshub-ai/sdk/models";
 let value: AuthenticateFinalResponse = {
   message: "Fully authenticated",
   accessToken: "<value>",
-  refreshToken: "<value>",
 };
 ```
 
 ## Fields
 
-| Field                             | Type                              | Required                          | Description                       | Example                           |
-| --------------------------------- | --------------------------------- | --------------------------------- | --------------------------------- | --------------------------------- |
-| `message`                         | *string*                          | :heavy_check_mark:                | Success message                   | Fully authenticated               |
-| `accessToken`                     | *string*                          | :heavy_check_mark:                | JWT access token (1 hour expiry)  |                                   |
-| `refreshToken`                    | *string*                          | :heavy_check_mark:                | JWT refresh token (7 days expiry) |                                   |
+| Field                                                                            | Type                                                                             | Required                                                                         | Description                                                                      | Example                                                                          |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `message`                                                                        | *string*                                                                         | :heavy_check_mark:                                                               | Success message                                                                  | Fully authenticated                                                              |
+| `accessToken`                                                                    | *string*                                                                         | :heavy_check_mark:                                                               | JWT access token (1 hour expiry)                                                 |                                                                                  |
+| `refreshToken`                                                                   | *string*                                                                         | :heavy_minus_sign:                                                               | JWT refresh token (7 days expiry). Absent when it was set as the session cookie. |                                                                                  |
+| `session`                                                                        | [models.Session](../models/session.md)                                           | :heavy_minus_sign:                                                               | Present when the refresh token was set as the `sessionCookie` cookie.            |                                                                                  |

@@ -14,7 +14,7 @@ let value: UpdateAuthMethodResponse = {
       order: 193.78,
       allowedMethods: [
         {
-          type: "microsoft",
+          type: "samlSso",
         },
       ],
     },

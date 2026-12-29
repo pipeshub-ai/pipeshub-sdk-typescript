@@ -5,6 +5,7 @@
 import * as z from "zod/v4-mini";
 import { remap as remap$ } from "../lib/primitives.js";
 import { ClosedEnum } from "../types/enums.js";
+import { smartUnion } from "../types/smart-union.js";
 
 /**
  * OAuth grant type:
@@ -20,6 +21,12 @@ import { ClosedEnum } from "../types/enums.js";
  *   short-lived token that acts as one named person. Enterprise
  *   edition; kept in this enum because the request shape is the same
  *   wherever the grant is offered.
+ * - `urn:workos:agent-auth:grant-type:claim`: An agent registered with
+ *   `POST /agent/identity` polls for the token its user approves. Sends
+ *   `claim_token` and no `client_id`. Offered when device login is.
+ * - `urn:ietf:params:oauth:grant-type:jwt-bearer`: An agent exchanges the
+ *   `identity_assertion` it was given for a fresh access token (RFC 7523).
+ *   Sends `assertion` and no `client_id`. Offered when device login is.
  */
 export const GrantType = {
   AuthorizationCode: "authorization_code",
@@ -29,6 +36,9 @@ export const GrantType = {
     "urn:ietf:params:oauth:grant-type:device_code",
   UrnIetfParamsOauthGrantTypeTokenExchange:
     "urn:ietf:params:oauth:grant-type:token-exchange",
+  UrnWorkosAgentAuthGrantTypeClaim: "urn:workos:agent-auth:grant-type:claim",
+  UrnIetfParamsOauthGrantTypeJwtBearer:
+    "urn:ietf:params:oauth:grant-type:jwt-bearer",
 } as const;
 /**
  * OAuth grant type:
@@ -44,8 +54,25 @@ export const GrantType = {
  *   short-lived token that acts as one named person. Enterprise
  *   edition; kept in this enum because the request shape is the same
  *   wherever the grant is offered.
+ * - `urn:workos:agent-auth:grant-type:claim`: An agent registered with
+ *   `POST /agent/identity` polls for the token its user approves. Sends
+ *   `claim_token` and no `client_id`. Offered when device login is.
+ * - `urn:ietf:params:oauth:grant-type:jwt-bearer`: An agent exchanges the
+ *   `identity_assertion` it was given for a fresh access token (RFC 7523).
+ *   Sends `assertion` and no `client_id`. Offered when device login is.
  */
 export type GrantType = ClosedEnum<typeof GrantType>;
+
+/**
+ * RFC 8707 resource indicator (authorization_code and refresh_token grants). This
+ *
+ * @remarks
+ * instance's `/mcp` URL gets an access token whose `aud` is that URL, which `/mcp`
+ * accepts; any other value is `400 invalid_target`. An authorization_code request
+ * without it gets a token with no audience, as before. A refresh without it keeps the
+ * audience of the refresh token; naming another resource is `400 invalid_target`.
+ */
+export type Resource = string | Array<string>;
 
 /**
  * OAuth 2.0 Token Request (RFC 6749 Section 4.1.3).
@@ -68,8 +95,22 @@ export type OAuthTokenRequest = {
    *   short-lived token that acts as one named person. Enterprise
    *   edition; kept in this enum because the request shape is the same
    *   wherever the grant is offered.
+   * - `urn:workos:agent-auth:grant-type:claim`: An agent registered with
+   *   `POST /agent/identity` polls for the token its user approves. Sends
+   *   `claim_token` and no `client_id`. Offered when device login is.
+   * - `urn:ietf:params:oauth:grant-type:jwt-bearer`: An agent exchanges the
+   *   `identity_assertion` it was given for a fresh access token (RFC 7523).
+   *   Sends `assertion` and no `client_id`. Offered when device login is.
    */
   grantType: GrantType;
+  /**
+   * The `claim_token` from `POST /agent/identity` (claim grant only)
+   */
+  claimToken?: string | undefined;
+  /**
+   * The `identity_assertion` a claim grant returned (jwt-bearer grant only)
+   */
+  assertion?: string | undefined;
   /**
    * Authorization code (required for authorization_code grant)
    */
@@ -94,6 +135,24 @@ export type OAuthTokenRequest = {
    */
   clientSecret?: string | undefined;
   /**
+   * `urn:ietf:params:oauth:client-assertion-type:jwt-bearer` when the client authenticates
+   *
+   * @remarks
+   * with `client_assertion` (`private_key_jwt`, RFC 7523 Section 2.2)
+   */
+  clientAssertionType?: string | undefined;
+  /**
+   * A JWT the client signs with a key from its metadata document's `jwks_uri` or `jwks`
+   *
+   * @remarks
+   * (`private_key_jwt`). Required, with `client_assertion_type`, on the authorization_code and
+   * refresh_token grants of a client whose `client_id` is a metadata document URL declaring
+   * `token_endpoint_auth_method: private_key_jwt`. `iss` and `sub` must be the `client_id`,
+   * `aud` the token endpoint URL or the issuer, `exp` at most one hour after `iat` (or from
+   * now), and `jti` unique. When `client_id` is left out it is read from `sub`.
+   */
+  clientAssertion?: string | undefined;
+  /**
    * Refresh token (required for refresh_token grant)
    */
   refreshToken?: string | undefined;
@@ -108,6 +167,16 @@ export type OAuthTokenRequest = {
    * Must be 43-128 characters from [A-Za-z0-9-._~]
    */
   codeVerifier?: string | undefined;
+  /**
+   * RFC 8707 resource indicator (authorization_code and refresh_token grants). This
+   *
+   * @remarks
+   * instance's `/mcp` URL gets an access token whose `aud` is that URL, which `/mcp`
+   * accepts; any other value is `400 invalid_target`. An authorization_code request
+   * without it gets a token with no audience, as before. A refresh without it keeps the
+   * audience of the refresh token; naming another resource is `400 invalid_target`.
+   */
+  resource?: string | Array<string> | undefined;
   /**
    * The service token being exchanged (token-exchange grant only).
    *
@@ -140,16 +209,34 @@ export const GrantType$outboundSchema: z.ZodMiniEnum<typeof GrantType> = z.enum(
 );
 
 /** @internal */
+export type Resource$Outbound = string | Array<string>;
+
+/** @internal */
+export const Resource$outboundSchema: z.ZodMiniType<
+  Resource$Outbound,
+  Resource
+> = smartUnion([z.string(), z.array(z.string())]);
+
+export function resourceToJSON(resource: Resource): string {
+  return JSON.stringify(Resource$outboundSchema.parse(resource));
+}
+
+/** @internal */
 export type OAuthTokenRequest$Outbound = {
   grant_type: string;
+  claim_token?: string | undefined;
+  assertion?: string | undefined;
   code?: string | undefined;
   redirect_uri?: string | undefined;
   device_code?: string | undefined;
   client_id?: string | undefined;
   client_secret?: string | undefined;
+  client_assertion_type?: string | undefined;
+  client_assertion?: string | undefined;
   refresh_token?: string | undefined;
   scope?: string | undefined;
   code_verifier?: string | undefined;
+  resource?: string | Array<string> | undefined;
   subject_token?: string | undefined;
   subject_token_type?: string | undefined;
   requested_subject?: string | undefined;
@@ -162,14 +249,19 @@ export const OAuthTokenRequest$outboundSchema: z.ZodMiniType<
 > = z.pipe(
   z.object({
     grantType: GrantType$outboundSchema,
+    claimToken: z.optional(z.string()),
+    assertion: z.optional(z.string()),
     code: z.optional(z.string()),
     redirectUri: z.optional(z.string()),
     deviceCode: z.optional(z.string()),
     clientId: z.optional(z.string()),
     clientSecret: z.optional(z.string()),
+    clientAssertionType: z.optional(z.string()),
+    clientAssertion: z.optional(z.string()),
     refreshToken: z.optional(z.string()),
     scope: z.optional(z.string()),
     codeVerifier: z.optional(z.string()),
+    resource: z.optional(smartUnion([z.string(), z.array(z.string())])),
     subjectToken: z.optional(z.string()),
     subjectTokenType: z.optional(z.string()),
     requestedSubject: z.optional(z.string()),
@@ -177,10 +269,13 @@ export const OAuthTokenRequest$outboundSchema: z.ZodMiniType<
   z.transform((v) => {
     return remap$(v, {
       grantType: "grant_type",
+      claimToken: "claim_token",
       redirectUri: "redirect_uri",
       deviceCode: "device_code",
       clientId: "client_id",
       clientSecret: "client_secret",
+      clientAssertionType: "client_assertion_type",
+      clientAssertion: "client_assertion",
       refreshToken: "refresh_token",
       codeVerifier: "code_verifier",
       subjectToken: "subject_token",

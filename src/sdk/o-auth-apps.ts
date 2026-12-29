@@ -23,7 +23,9 @@ export class OAuthApps extends ClientSDK {
    * List OAuth apps
    *
    * @remarks
-   * Returns a paginated list of OAuth apps registered by the signed-in user. Access is creator-scoped — even org admins only see apps they created themselves, so this endpoint is safe to use for per-user developer dashboards without leaking org-wide app metadata.
+   * Returns a paginated list of OAuth apps. A member gets the apps they registered. An org admin gets every app of the organization (internal and dynamically registered clients excepted), each with `createdBy`, `createdByName` and `createdByEmail`, so an app registered under a misleading name can be found and suspended or deleted.
+   *
+   * `createdBy` narrows the list to one person's apps; an admin uses it to see what a user leaves behind before deleting them. For a member, any `createdBy` other than their own id yields an empty page.
    *
    * Each entry carries the full app configuration except the client secret, which is only ever returned at creation time and immediately after a regeneration.
    *
@@ -44,7 +46,7 @@ export class OAuthApps extends ClientSDK {
    * Create OAuth app
    *
    * @remarks
-   * Register a new OAuth app for the organization. Any authenticated org member may create apps; the creator is recorded as the app's owner and is the only user who can subsequently read, update, suspend, activate, regenerate the secret of, or delete it.
+   * Register a new OAuth app for the organization. Any authenticated org member may create apps; the creator is recorded as the app's owner and is the only user who can subsequently update it or regenerate its secret. The creator and the org's admins can read, suspend, activate or delete it.
    *
    * The `clientSecret` is returned in this response **only** — it is stored hashed server-side and cannot be retrieved later. Persist it before exiting the create flow; if it is ever lost, rotate via `POST /oauth-clients/{appId}/regenerate-secret`.
    *
@@ -69,7 +71,7 @@ export class OAuthApps extends ClientSDK {
    * @remarks
    * Returns the OAuth scopes the signed-in user is permitted to register on new or updated apps, grouped by category. Use this to populate scope-picker UIs and to validate `allowedScopes` client-side before submitting to `createOAuthApp` / `updateOAuthApp`.
    *
-   * The result is role-aware. Org admins (members of an admin user group) receive every registered scope; everyone else is filtered to exclude admin-only scopes: `org:write`, `org:admin`, `user:invite`, `user:delete`, `usergroup:write`, `team:write`, `config:write`, `crawl:write`, `crawl:delete`.
+   * The result is role-aware. Org admins (members of an admin user group) receive every registered scope; everyone else is filtered to exclude admin-only scopes: `org:write`, `org:admin`, `user:invite`, `user:delete`, `usergroup:write`, `team:write`, `crawl:write`, `crawl:delete`. `config:write` is not offered to anyone: organization configuration changes only from an interactive session.
    *
    * Each key in the `scopes` map matches the `category` field on the `OAuthScopeInfo` entries it contains. A category may appear with an empty array when every scope it contains is restricted for the caller — treat empty buckets as "no permitted scopes in this group", not as a missing category.
    *
@@ -88,9 +90,9 @@ export class OAuthApps extends ClientSDK {
    * Get OAuth app details
    *
    * @remarks
-   * Returns the full configuration of an OAuth app you registered. The `clientSecret` is never echoed back here; if you need a new one, call `POST /oauth-clients/{appId}/regenerate-secret`.
+   * Returns the full configuration of an OAuth app you registered, or for an org admin any app of the organization. The `clientSecret` is never echoed back here; if you need a new one, call `POST /oauth-clients/{appId}/regenerate-secret`.
    *
-   * Access is creator-scoped: even org admins receive `404` for apps owned by other users. This avoids leaking app metadata across org members and keeps the read surface symmetric with `listOAuthApps`.
+   * A member receives `404` for apps owned by other users, which keeps the read surface symmetric with `listOAuthApps`.
    */
   async getOAuthApp(
     request: operations.GetOAuthAppRequest,
@@ -119,7 +121,7 @@ export class OAuthApps extends ClientSDK {
    * `PUT /oauth-clients/{appId}/token-identity`. An application that already allows the grant without a
    * service account predates this rule and can still be edited.
    *
-   * Creator-only: even org admins cannot edit apps owned by other users.
+   * Creator-only, for org admins too: an admin can view, suspend, activate or delete another person's app, but changing it could redirect the codes of everyone who consents to it or mint tokens that act as its creator. An admin gets `404`, as a member does.
    *
    * When modifying `allowedScopes`, the new set must remain a subset of the caller's role-aware scope list (same rule as `GET /oauth-clients/scopes`). The Zod refine on `updateAppSchema` only looks at the body: it refuses `allowedGrantTypes` containing `authorization_code` together with an empty `redirectUris` (`400 VALIDATION_ERROR`), but sending `authorization_code` without `redirectUris` is accepted even when the stored app has no redirect URI.
    *
@@ -142,7 +144,7 @@ export class OAuthApps extends ClientSDK {
    * @remarks
    * Soft-deletes an OAuth app. The app is flagged `isDeleted=true` on the `OAuthApp` document, removed from list/get responses for every caller, and all of its access and refresh tokens are revoked in the same operation. There is no restore endpoint — deletion is final.
    *
-   * Creator-only: even org admins cannot delete apps owned by other users.
+   * The creator or an org admin.
    */
   async deleteOAuthApp(
     request: operations.DeleteOAuthAppRequest,
@@ -161,9 +163,11 @@ export class OAuthApps extends ClientSDK {
    * @remarks
    * Generates a fresh client secret for an OAuth app. The previous secret is invalidated immediately — any client still presenting it will fail token exchange at `POST /oauth2/token` until updated.
    *
-   * The new secret is returned in this response **only** and cannot be retrieved later. Pair this call with credential propagation to every integration that uses the app. If the rotation was triggered by a suspected leak, also call `POST /oauth-clients/{appId}/revoke-all-tokens` to invalidate already-issued access and refresh tokens instead of waiting for their natural expiry.
+   * The new secret is returned in this response **only** and cannot be retrieved later. Pair this call with credential propagation to every integration that uses the app.
    *
-   * Creator-only: even org admins cannot rotate secrets for other users' apps.
+   * Every access and refresh token already issued to the app is revoked in the same call, so tokens obtained with the old secret stop working at once; integrations must obtain new tokens with the new secret. There is no need to call `POST /oauth-clients/{appId}/revoke-all-tokens` as well. If the tokens cannot be revoked, the call fails with `500` and returns no secret. The old secret stays invalid and the app accepts no secret until you regenerate it again, which also retries the revocation.
+   *
+   * Creator-only, for org admins too: an admin can view, suspend, activate or delete another person's app, but changing it could redirect the codes of everyone who consents to it or mint tokens that act as its creator. An admin gets `404`, as a member does.
    */
   async regenerateOAuthAppSecret(
     request: operations.RegenerateOAuthAppSecretRequest,
@@ -184,7 +188,7 @@ export class OAuthApps extends ClientSDK {
    *
    * Use this for temporary suspensions where you intend to reactivate later. For permanent removal, use `DELETE /oauth-clients/{appId}`. Suspending an app that is already suspended returns `400`.
    *
-   * Creator-only.
+   * The creator or an org admin.
    */
   async suspendOAuthApp(
     request: operations.SuspendOAuthAppRequest,
@@ -205,7 +209,7 @@ export class OAuthApps extends ClientSDK {
    *
    * Activating an app that is already active returns `400`. A deleted app (the only way an app becomes `revoked`) is hidden from every lookup, so activating it returns `404`, not the service's "Cannot activate a revoked app" `400`; the only path back is to register a new app.
    *
-   * Creator-only.
+   * The creator or an org admin.
    */
   async activateOAuthApp(
     request: operations.ActivateOAuthAppRequest,
@@ -226,7 +230,7 @@ export class OAuthApps extends ClientSDK {
    *
    * Each entry includes the token type (`access` or `refresh`), the user the token was issued for (omitted for client-credentials access tokens), the granted scopes, the issuance and expiry timestamps, and the revocation flag. Each type is capped at 100 most-recent rows server-side (`listTokensForApp` in `oauth_token.service.ts`); revoked and expired tokens are excluded.
    *
-   * Creator-only.
+   * The creator or an org admin.
    */
   async listOAuthAppTokens(
     request: operations.ListOAuthAppTokensRequest,
@@ -247,7 +251,7 @@ export class OAuthApps extends ClientSDK {
    *
    * The response carries only a confirmation `message`; it does not say how many tokens were revoked. Clients of this app must then obtain new tokens via the standard OAuth flow.
    *
-   * Creator-only.
+   * The creator or an org admin.
    */
   async revokeAllOAuthAppTokens(
     request: operations.RevokeAllOAuthAppTokensRequest,

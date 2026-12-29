@@ -29,11 +29,12 @@ import { Result } from "../types/fp.js";
  *
  * @remarks
  * Public IP addresses PipesHub's connectors use to reach external systems, for
- * users to allow in a database's or API's firewall.<br><br>
- * Set by the deployment through <code>CONNECTOR_EGRESS_IPS</code>; otherwise
+ * users to allow in a database's or API's firewall.
+ *
+ * Set by the deployment through `CONNECTOR_EGRESS_IPS`; otherwise
  * looked up by the connector service and cached. The list is empty when the
  * address cannot be determined, or when the deployment sets
- * <code>CONNECTOR_EGRESS_IPS=none</code>.
+ * `CONNECTOR_EGRESS_IPS=none`.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */

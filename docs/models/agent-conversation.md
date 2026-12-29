@@ -9,7 +9,18 @@ but tied to an agent's configuration and capabilities.
 ```typescript
 import { AgentConversation } from "@pipeshub-ai/sdk/models";
 
-let value: AgentConversation = {};
+let value: AgentConversation = {
+  messages: [
+    {
+      appliedFilters: {
+        createdAfter: "2025-03-31",
+        createdBefore: "2025-03-31",
+        modifiedAfter: "2025-03-31",
+        modifiedBefore: "2025-03-31",
+      },
+    },
+  ],
+};
 ```
 
 ## Fields

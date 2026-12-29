@@ -48,7 +48,7 @@ import { Result } from "../types/fp.js";
  *
  * **Access:** the caller needs access to the record group (an organization-wide
  * connector gives it to every member; a personal one only to its owner); without it the
- * answer is `403`. A record group of a disabled connector is refused with `409`.
+ * answer is the `404` of an unknown ID. A record group of a disabled connector is refused with `409`.
  *
  * **Request:** only `depth` and `statusFilters` are read; other body fields (`force`
  * included) and any query parameter are ignored. The body is optional.
@@ -190,7 +190,10 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.ReIndexRecordGroupResponseSchema$inboundSchema),
-    M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(
+      [400, 401, 403, 404, 409, 424],
+      errors.ErrorResponse$inboundSchema,
+    ),
     M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

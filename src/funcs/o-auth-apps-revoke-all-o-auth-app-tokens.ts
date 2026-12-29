@@ -35,7 +35,7 @@ import { Result } from "../types/fp.js";
  *
  * The response carries only a confirmation `message`; it does not say how many tokens were revoked. Clients of this app must then obtain new tokens via the standard OAuth flow.
  *
- * Creator-only.
+ * The creator or an org admin.
  *
  * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
@@ -46,9 +46,8 @@ export function oAuthAppsRevokeAllOAuthAppTokens(
 ): APIPromise<
   Result<
     operations.RevokeAllOAuthAppTokensResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -74,9 +73,8 @@ async function $do(
   [
     Result<
       operations.RevokeAllOAuthAppTokensResponse,
-      | errors.ApplicationJsonErrorResponse
-      | errors.OAuthClientManagementRateLimitError
       | errors.ErrorResponse
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -166,9 +164,8 @@ async function $do(
 
   const [result] = await M.match<
     operations.RevokeAllOAuthAppTokensResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -179,11 +176,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, operations.RevokeAllOAuthAppTokensResponse$inboundSchema),
-    M.jsonErr(
-      [400, 401, 403, 404],
-      errors.ApplicationJsonErrorResponse$inboundSchema,
-    ),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

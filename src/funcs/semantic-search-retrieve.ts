@@ -42,7 +42,25 @@ import { Result } from "../types/fp.js";
  * model's rewritten and expanded versions.
  *
  * Nothing to find (no match, no accessible records, nothing indexed
- * yet) is a `200` with an empty `chunks` list.
+ * yet) is a `200` with an empty `chunks` list and a `message` saying
+ * why. When `filters` leave nothing the caller can read, the message
+ * says so ("No documents you can access match these filters. ..."), so
+ * a wrong id is not mistaken for an empty workspace.
+ *
+ * `limit` is the most chunks returned. Fewer come back when fewer
+ * passages match, or when a heading is joined to the passage after it
+ * (see `RetrieveChunk.text`).
+ *
+ * A search that takes longer than the server's search deadline (50
+ * seconds by default) is stopped and answered `503`; see that response.
+ * Every response, an error included, carries the request's id in the
+ * `X-Request-Id` header: the caller's `X-Request-ID` with any character
+ * outside `A-Za-z0-9._:-` removed and cut to 64 characters (`trace/42`
+ * comes back as `trace42`), or a new one when none was sent or nothing
+ * usable is left. Quote it when reporting a problem.
+ *
+ * **Scope:** `semantic:write`. A token holding only `semantic:read` gets `403`, unlike
+ * `POST /search`.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */

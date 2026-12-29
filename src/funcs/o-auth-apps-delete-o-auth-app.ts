@@ -33,7 +33,7 @@ import { Result } from "../types/fp.js";
  * @remarks
  * Soft-deletes an OAuth app. The app is flagged `isDeleted=true` on the `OAuthApp` document, removed from list/get responses for every caller, and all of its access and refresh tokens are revoked in the same operation. There is no restore endpoint — deletion is final.
  *
- * Creator-only: even org admins cannot delete apps owned by other users.
+ * The creator or an org admin.
  *
  * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
@@ -44,9 +44,8 @@ export function oAuthAppsDeleteOAuthApp(
 ): APIPromise<
   Result<
     operations.DeleteOAuthAppResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -72,9 +71,8 @@ async function $do(
   [
     Result<
       operations.DeleteOAuthAppResponse,
-      | errors.ApplicationJsonErrorResponse
-      | errors.OAuthClientManagementRateLimitError
       | errors.ErrorResponse
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -161,9 +159,8 @@ async function $do(
 
   const [result] = await M.match<
     operations.DeleteOAuthAppResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -174,11 +171,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, operations.DeleteOAuthAppResponse$inboundSchema),
-    M.jsonErr(
-      [400, 401, 403, 404],
-      errors.ApplicationJsonErrorResponse$inboundSchema,
-    ),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

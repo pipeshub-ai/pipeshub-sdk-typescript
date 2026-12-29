@@ -14,14 +14,44 @@ import {
   LocalFsDesktopRefusalError,
   LocalFsDesktopRefusalError$inboundSchema,
 } from "./local-fs-desktop-refusal-error.js";
+import {
+  RateLimitErrorResponse,
+  RateLimitErrorResponse$inboundSchema,
+} from "./rate-limit-error-response.js";
 import { SDKValidationError } from "./sdk-validation-error.js";
 
 /**
- * A Local FS desktop refusal, or the connector is locked
+ * The source rate-limited the connection test; nothing was turned on. Try again after `Retry-After` seconds when it is sent.
+ */
+export type ToggleConnectorTooManyRequests =
+  | RateLimitErrorResponse
+  | ErrorResponse;
+
+/**
+ * A Local FS desktop refusal, the connector is locked, or it is being deleted. Also, with nothing turned on, the connection to the source has expired or been revoked (reconnect it from Connector Settings), or the server may not reach the source's address (a self-hosted URL that does not resolve or is not allowed); the message says which.
  */
 export type ToggleConnectorConflict =
   | LocalFsDesktopRefusalError
   | ErrorResponse;
+
+/** @internal */
+export const ToggleConnectorTooManyRequests$inboundSchema: z.ZodMiniType<
+  ToggleConnectorTooManyRequests,
+  unknown
+> = smartUnion([
+  RateLimitErrorResponse$inboundSchema,
+  ErrorResponse$inboundSchema,
+]);
+
+export function toggleConnectorTooManyRequestsFromJSON(
+  jsonString: string,
+): SafeParseResult<ToggleConnectorTooManyRequests, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => ToggleConnectorTooManyRequests$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'ToggleConnectorTooManyRequests' from JSON`,
+  );
+}
 
 /** @internal */
 export const ToggleConnectorConflict$inboundSchema: z.ZodMiniType<

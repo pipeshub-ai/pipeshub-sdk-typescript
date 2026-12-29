@@ -24,6 +24,17 @@ export type RefreshTokenResponse = {
    * New JWT access token (24 hour default expiry, configurable via ACCESS_TOKEN_EXPIRY)
    */
   accessToken: string;
+  /**
+   * The refresh token that replaces the one sent, for a client that sent it as a bearer token without
+   *
+   * @remarks
+   * `x-pipeshub-session: cookie` (the desktop app, scripts) when the refresh rotates. Keep it in place of
+   * the old one: the old one stops working a minute after this answer, and presenting it after that ends
+   * the session. Absent when the session travels in the cookie (the cookie is replaced instead), and on
+   * the compatibility profile when the client did not send `x-pipeshub-refresh-rotation` (the token sent
+   * is kept).
+   */
+  refreshToken?: string | undefined;
 };
 
 /** @internal */
@@ -33,6 +44,7 @@ export const RefreshTokenResponse$inboundSchema: z.ZodMiniType<
 > = z.object({
   user: RefreshTokenUser$inboundSchema,
   accessToken: types.string(),
+  refreshToken: types.optional(types.string()),
 });
 
 export function refreshTokenResponseFromJSON(

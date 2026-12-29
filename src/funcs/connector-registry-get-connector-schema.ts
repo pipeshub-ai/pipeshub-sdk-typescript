@@ -31,19 +31,13 @@ import { Result } from "../types/fp.js";
  * Get connector configuration schema
  *
  * @remarks
- * The configuration form for one connector type.<br><br>
- * <b>Sections:</b><br>
- * <ul>
- * <li><b>auth:</b> <code>supportedAuthTypes</code>, and per auth type in <code>schemas</code> the
- * fields to send in <code>config.auth</code> (by <code>name</code>) plus, for OAuth, the
- * <code>redirectUri</code> path</li>
- * <li><b>sync:</b> <code>supportedStrategies</code>, <code>scheduledConfig</code> defaults, and the
- * connector's own settings in <code>customFields</code> (sent in <code>config.sync</code> by
- * <code>name</code>)</li>
- * <li><b>filters:</b> the <code>sync</code> and <code>indexing</code> filter fields; a field with
- * <code>optionSourceType: dynamic</code> gets its values from
- * <code>GET /connectors/{connectorId}/filters/{filterKey}/options</code></li>
- * </ul>
+ * The configuration form for one connector type.
+ *
+ * **Sections:**
+ *
+ * - **auth:** `supportedAuthTypes`, and per auth type in `schemas` the fields to send in `config.auth` (by `name`) plus, for OAuth, the `redirectUri` path
+ * - **sync:** `supportedStrategies`, `scheduledConfig` defaults, and the connector's own settings in `customFields` (sent in `config.sync` by `name`)
+ * - **filters:** the `sync` and `indexing` filter fields; a field with `optionSourceType: dynamic` gets its values from `GET /connectors/{connectorId}/filters/{filterKey}/options`
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -182,7 +176,7 @@ async function $do(
   >(
     M.json(200, operations.GetConnectorSchemaResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

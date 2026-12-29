@@ -17,7 +17,7 @@ export type ResetPasswordRequest = {
    * The new password: at least 8 characters with an uppercase letter, a
    *
    * @remarks
-   * lowercase letter, a digit and one of `#?!@$%^&*-`, at most 72 bytes, and
+   * lowercase letter, a digit and a symbol (not a letter A-Z, digit or space), at most 72 bytes, and
    * different from the current one. A value that breaks these rules is
    * refused by the handler with `400`.
    */

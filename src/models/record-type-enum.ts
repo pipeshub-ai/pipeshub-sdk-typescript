@@ -31,6 +31,8 @@ import { OpenEnum } from "../types/enums.js";
  * - SHAREPOINT_DOCUMENT_LIBRARY: SharePoint document library
  * - LINK: Web link / bookmark
  * - PROJECT: Project entity (e.g. Jira project)
+ * - RELEASE: A release (Jira version, GitHub or GitLab milestone)
+ * - ITERATION: An iteration (Jira sprint, GitLab iteration, Linear cycle)
  * - PULL_REQUEST: Source-control pull request
  * - MEETING: Meeting record (e.g. Zoom)
  * - PRODUCT: Product entity (CRM)
@@ -63,6 +65,8 @@ export const RecordTypeEnum = {
   SharepointDocumentLibrary: "SHAREPOINT_DOCUMENT_LIBRARY",
   Link: "LINK",
   Project: "PROJECT",
+  Release: "RELEASE",
+  Iteration: "ITERATION",
   PullRequest: "PULL_REQUEST",
   Meeting: "MEETING",
   Product: "PRODUCT",
@@ -100,6 +104,8 @@ export const RecordTypeEnum = {
  * - SHAREPOINT_DOCUMENT_LIBRARY: SharePoint document library
  * - LINK: Web link / bookmark
  * - PROJECT: Project entity (e.g. Jira project)
+ * - RELEASE: A release (Jira version, GitHub or GitLab milestone)
+ * - ITERATION: An iteration (Jira sprint, GitLab iteration, Linear cycle)
  * - PULL_REQUEST: Source-control pull request
  * - MEETING: Meeting record (e.g. Zoom)
  * - PRODUCT: Product entity (CRM)

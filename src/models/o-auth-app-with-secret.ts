@@ -105,7 +105,10 @@ export type OAuthAppWithSecret = {
    * token's by its owner. Search, chat, agent chat and every record read by
    * id stay inside it, and inside the connecting user's own permissions.
    * Omit it for everything the user can see. Sent, it must name at least one id and at
-   * most 50 in all, since it is signed into every token the app gets.
+   * most 50 in all, since it is signed into every token the app gets. A
+   * personal access token's owner can change its limit later with
+   * `PATCH /personal-access-tokens/{tokenId}`; the stored limit, not the
+   * signed one, is then what the token can reach.
    */
   knowledgeLimit?: KnowledgeLimit | undefined;
   /**
@@ -119,6 +122,18 @@ export type OAuthAppWithSecret = {
    * still has to move.
    */
   tokenIdentityUserId?: string | undefined;
+  /**
+   * Id of the user who registered the app and manages it. When that user is deleted, the admin who deleted them.
+   */
+  createdBy: string;
+  /**
+   * Full name of `createdBy`. Only on an org admin's `GET /oauth-clients`.
+   */
+  createdByName?: string | undefined;
+  /**
+   * Email address of `createdBy`. Only on an org admin's `GET /oauth-clients`.
+   */
+  createdByEmail?: string | undefined;
   /**
    * Creation timestamp
    */
@@ -164,6 +179,9 @@ export const OAuthAppWithSecret$inboundSchema: z.ZodMiniType<
   refreshTokenLifetime: types.number(),
   knowledgeLimit: types.optional(KnowledgeLimit$inboundSchema),
   tokenIdentityUserId: types.optional(types.string()),
+  createdBy: types.string(),
+  createdByName: types.optional(types.string()),
+  createdByEmail: types.optional(types.string()),
   createdAt: types.date(),
   updatedAt: types.date(),
   clientSecret: types.string(),

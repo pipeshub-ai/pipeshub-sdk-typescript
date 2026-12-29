@@ -161,6 +161,18 @@ export type MessageFeedback = {
    */
   feedbackProvider?: string | undefined;
   /**
+   * G-15, the durable run that wrote the rated answer; absent for an answer no run wrote.
+   */
+  runId?: string | undefined;
+  /**
+   * G-15, the agent that answered; absent for a built-in chat.
+   */
+  agentKey?: string | undefined;
+  /**
+   * G-15, the published agent version the run ran.
+   */
+  agentVersion?: number | undefined;
+  /**
    * Time the feedback was created, stored as a Number (epoch milliseconds)
    *
    * @remarks
@@ -318,6 +330,9 @@ export const MessageFeedback$inboundSchema: z.ZodMiniType<
   unusedFollowUpQuestions: types.optional(z.array(types.string())),
   source: z._default(MessageFeedbackSource$inboundSchema, "user"),
   feedbackProvider: types.optional(types.string()),
+  runId: types.optional(types.string()),
+  agentKey: types.optional(types.string()),
+  agentVersion: types.optional(types.number()),
   timestamp: types.optional(types.number()),
   revisions: types.optional(z.array(z.lazy(() => Revision$inboundSchema))),
   metrics: types.optional(z.lazy(() => Metrics$inboundSchema)),

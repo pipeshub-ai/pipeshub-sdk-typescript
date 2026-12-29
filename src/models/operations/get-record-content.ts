@@ -18,14 +18,14 @@ export const ExtractT = {
 export type ExtractT = ClosedEnum<typeof ExtractT>;
 
 /**
- * `record` (default) reads this record. `thread` reads every record of the Slack thread this message belongs to, oldest first. A Slack record in no single thread reads as itself, then the threads its messages started (at most 10). A record that is not from Slack answers `422`.
+ * `record` (default) reads this record. `thread` reads every record of the Slack or email thread this record belongs to, oldest first. A Slack record in no single thread reads as itself, then the threads its messages started (at most 10). A record that is neither from Slack nor an email, and an email in a thread of more than 500, answer `422`.
  */
 export const Mode = {
   Record: "record",
   Thread: "thread",
 } as const;
 /**
- * `record` (default) reads this record. `thread` reads every record of the Slack thread this message belongs to, oldest first. A Slack record in no single thread reads as itself, then the threads its messages started (at most 10). A record that is not from Slack answers `422`.
+ * `record` (default) reads this record. `thread` reads every record of the Slack or email thread this record belongs to, oldest first. A Slack record in no single thread reads as itself, then the threads its messages started (at most 10). A record that is neither from Slack nor an email, and an email in a thread of more than 500, answer `422`.
  */
 export type Mode = ClosedEnum<typeof Mode>;
 
@@ -51,7 +51,7 @@ export type GetRecordContentRequest = {
    */
   query?: string | undefined;
   /**
-   * `record` (default) reads this record. `thread` reads every record of the Slack thread this message belongs to, oldest first. A Slack record in no single thread reads as itself, then the threads its messages started (at most 10). A record that is not from Slack answers `422`.
+   * `record` (default) reads this record. `thread` reads every record of the Slack or email thread this record belongs to, oldest first. A Slack record in no single thread reads as itself, then the threads its messages started (at most 10). A record that is neither from Slack nor an email, and an email in a thread of more than 500, answer `422`.
    */
   mode?: Mode | undefined;
   /**

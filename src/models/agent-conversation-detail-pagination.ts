@@ -17,8 +17,9 @@ export type MessageRange = {
  * Message pagination returned inside the `conversation` object. The
  *
  * @remarks
- * handler paginates backwards from the end of the stored message array,
- * then sorts the selected page in memory before serialization.
+ * handler paginates backwards from the end of the stored message array.
+ * The selected page keeps the stored order, unless `sortBy` names
+ * `messageType` or `content`, which sorts the page by that field.
  */
 export type AgentConversationDetailPagination = {
   page: number;

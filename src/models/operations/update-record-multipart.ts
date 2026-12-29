@@ -15,14 +15,14 @@ export type UpdateRecordMultipartFile = {
  */
 export type UpdateRecordMultipartRequestBody = {
   /**
-   * New name for the record. Ignored when `file` is sent. Must not contain
+   * New name for the record. Without it, a new `file` names the record. Must not contain
    *
    * @remarks
    * HTML, an inline event handler or a printf-style format specifier.
    */
   recordName?: string | undefined;
   /**
-   * Replacement file content; at most one file, with the stored file's extension.
+   * Replacement file content; at most one file, not empty, with the stored file's extension.
    */
   file?: UpdateRecordMultipartFile | Blob | undefined;
 };

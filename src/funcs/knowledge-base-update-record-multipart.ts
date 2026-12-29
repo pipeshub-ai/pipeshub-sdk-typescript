@@ -52,7 +52,9 @@ import { isReadableStream } from "../types/streams.js";
  *
  * **Renaming:**
  *
- * Send `recordName` as a multipart field or in a JSON body. There is no length limit.
+ * Send `recordName` as a multipart field or in a JSON body, at most 255 characters. When the
+ * record is a folder, the name follows the rules of the folder routes: no `/` or `\`, not
+ * `.` or `..`, and not the name of another folder in the same place (`409`).
  * A request with no body, an empty JSON object or an empty `recordName` changes nothing
  * and still answers `200`. In a JSON body the name is trimmed first (so a blank name is
  * read as empty and changes nothing); in a multipart form it is not, and a blank name
@@ -61,9 +63,19 @@ import { isReadableStream } from "../types/streams.js";
  * **Updating file content:**
  *
  * Include a new file in a multipart request to replace the existing content. The file
- * extension must match the original: a file with another extension is answered `500`,
- * not `400`. When a file is sent, `recordName` is ignored and the record is named after
- * the file (without its extension).
+ * extension must match the original: a file with another extension is answered `400`
+ * with storage's sentence. The record keeps the `recordName` sent with the file; without
+ * one it is named after the file (without its extension). When the name is taken or
+ * storage refuses the new file, the record and its file are left as they were. A file within this route's limit but over storage's own is
+ * answered `413` by storage after the handler runs, with storage's sentence.
+ *
+ * A file whose leading bytes do not match its own type, or the type the record is
+ * served as, is answered `400` before anything is stored. Only PNG, JPEG, GIF, WebP, PDF,
+ * DOC, XLS, PPT, DOCX, XLSX and PPTX are checked; other types, including macro-enabled
+ * and template Office files, are not. Office files are checked by their container header
+ * only (ZIP for DOCX, XLSX and PPTX; OLE for DOC, XLS and PPT), not by their format or
+ * contents. When the record's own type is one of the checked types, the new file is
+ * stored under that type instead of the MIME type the client sent.
  *
  * **Side effects:**
  *
@@ -253,8 +265,11 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.UpdateRecordResponseSchema$inboundSchema),
-    M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
-    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(
+      [400, 401, 403, 404, 409, 413, 424],
+      errors.ErrorResponse$inboundSchema,
+    ),
+    M.jsonErr([500, 502, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

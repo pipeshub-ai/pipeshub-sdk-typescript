@@ -25,6 +25,17 @@ export type AgentCapabilities = {
    * Whether the agent may use deeper, higher-latency retrieval for this turn.
    */
   deepSearch?: boolean | undefined;
+  /**
+   * Whether the agent may use its attached actions for this turn: its toolsets (including
+   *
+   * @remarks
+   * API toolsets) and its MCP servers. `false` leaves out every one of those tools,
+   * whatever `tools` lists. `true` only keeps what the agent has attached and the
+   * organization allows; it never adds a tool. A harness run that works on a repository
+   * (`repository`) keeps that repository's pull-request tool, which is not an attached action
+   * and asks for approval on its own.
+   */
+  actions?: boolean | undefined;
 };
 
 /** @internal */
@@ -32,6 +43,7 @@ export type AgentCapabilities$Outbound = {
   internalSearch: boolean;
   webSearch: boolean;
   deepSearch: boolean;
+  actions: boolean;
 };
 
 /** @internal */
@@ -42,6 +54,7 @@ export const AgentCapabilities$outboundSchema: z.ZodMiniType<
   internalSearch: z._default(z.boolean(), true),
   webSearch: z._default(z.boolean(), true),
   deepSearch: z._default(z.boolean(), false),
+  actions: z._default(z.boolean(), true),
 });
 
 export function agentCapabilitiesToJSON(

@@ -57,8 +57,8 @@ export function connectorInstancesResyncConnector(
 ): APIPromise<
   Result<
     operations.ResyncConnectorResponse,
-    | errors.ErrorResponse
     | errors.ResyncConnectorConflict
+    | errors.ErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -84,8 +84,8 @@ async function $do(
   [
     Result<
       operations.ResyncConnectorResponse,
-      | errors.ErrorResponse
       | errors.ResyncConnectorConflict
+      | errors.ErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -173,8 +173,8 @@ async function $do(
 
   const [result] = await M.match<
     operations.ResyncConnectorResponse,
-    | errors.ErrorResponse
     | errors.ResyncConnectorConflict
+    | errors.ErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -185,8 +185,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, operations.ResyncConnectorResponse$inboundSchema),
-    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
     M.jsonErr(409, errors.ResyncConnectorConflict$inboundSchema),
+    M.jsonErr([400, 401, 403, 424], errors.ErrorResponse$inboundSchema),
     M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

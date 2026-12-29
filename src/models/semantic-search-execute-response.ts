@@ -16,14 +16,15 @@ import {
  * Immediate POST `/search` response: persisted search id plus the raw retrieval payload.
  *
  * @remarks
- * `searchId` is absent when the request set `saveHistory` to `false`.
+ * `searchId` is absent when the request set `saveHistory` to `false`, and when the answer has no
+ * `searchResults` and `storageIncomplete` is `true` (records matched by name only): that answer is not saved.
  * SDK-oriented modeling: named fields only at this level; dynamic-key maps inside `searchResponse` use
  * `additionalProperties` with a `$ref` (e.g. `virtual_to_record_map`) rather than boolean `additionalProperties: true`,
  * so generated clients retain typed values where possible.
  */
 export type SemanticSearchExecuteResponse = {
   /**
-   * The saved search, for `GET /search/{searchId}`. Absent when `saveHistory` is `false`.
+   * The saved search, for `GET /search/{searchId}`. Absent when `saveHistory` is `false`, and when the answer has no `searchResults` and `storageIncomplete` is `true` (it is not saved, so it is never read back later as a search that matched nothing).
    */
   searchId?: string | undefined;
   /**

@@ -38,9 +38,19 @@ import { Result } from "../types/fp.js";
  *
  * Allows a logged-in user to change their password by providing the current password and a new password.
  *
- * **Order of checks:** the access token is read before the body, so a request without
- * an `Authorization` header answers `400` whatever its body holds. Body fields other
- * than the three below are dropped by the validator, and the query string is not read.
+ * **Order of checks:** these run before authentication, in this order:
+ * - The app-wide body parsers refuse a body that is not valid JSON (`400`), a body past
+ *   the size limits (`413`), and an unsupported content encoding or character set (`415`).
+ * - The markup filter refuses a body field or query value that looks like markup (`400`).
+ * - The global rate limiter, which counts for the account a genuine access token names and
+ *   else per IP, answers `429` once its limit is exceeded.
+ * - The query guard refuses a query parameter whose name starts with `$` or contains `.`,
+ *   such as `?a.b=1` (`400`, `VALIDATION_ERROR`).
+ *
+ * Only then is the access token read, before the body is validated, so a request
+ * without a valid session token answers `401` (or `403` for a personal access token or
+ * OAuth access token) whatever fields its body holds. Body fields other than the three
+ * below are dropped by the validator, and the route handler ignores the query string.
  *
  * **Effect on sessions:** the change ends refresh tokens issued before it. The response
  * carries a new access token.
@@ -176,7 +186,7 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.AuthenticatedPasswordResetResponse$inboundSchema),
-    M.jsonErr([400, 401, 404], errors.ErrorResponse$inboundSchema),
+    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
     M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),

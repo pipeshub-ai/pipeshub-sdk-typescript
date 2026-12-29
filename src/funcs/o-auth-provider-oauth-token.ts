@@ -41,6 +41,16 @@ import { Result } from "../types/fp.js";
  * - `client_credentials`: Get tokens for machine-to-machine auth
  * - `urn:ietf:params:oauth:grant-type:device_code`: Poll for the tokens of a device authorization
  *   (RFC 8628); answered `400` with `authorization_pending` until the user approves
+ * - `urn:workos:agent-auth:grant-type:claim`: Poll for the token of an agent registration
+ *   (`POST /agent/identity`). **Sends `claim_token`, no `client_id`.** Answered `400` with
+ *   `authorization_pending` until the person approves, `slow_down` when polled sooner than
+ *   `interval`, `expired_token` when the registration is unknown, expired or past its 24 hour
+ *   window, `access_denied` when the person denied it or it was revoked, and `invalid_grant`
+ *   once the `claim_token` has been used. On approval: an access token (never a refresh
+ *   token) plus `identity_assertion` and `assertion_expires`.
+ * - `urn:ietf:params:oauth:grant-type:jwt-bearer`: Exchange an `identity_assertion` for a fresh
+ *   access token (RFC 7523). **Sends `assertion`, no `client_id`.** No refresh token. Anything
+ *   wrong with the assertion, or with the registration or person behind it, is `400 invalid_grant`.
  * - `refresh_token`: Get new access token using refresh token. The refresh token must have been issued to the presenting `client_id`; one issued to another client is rejected with `400 invalid_grant` and is left untouched (not rotated, not revoked).
  * - `urn:ietf:params:oauth:grant-type:token-exchange`: Service-account
  *   delegation (RFC 8693). A service account exchanges its own token for
@@ -60,6 +70,8 @@ import { Result } from "../types/fp.js";
  * Can be provided via:
  * - HTTP Basic auth: `Authorization: Basic base64(client_id:client_secret)`
  * - Request body: `client_id` and `client_secret` parameters
+ * - `private_key_jwt` (RFC 7523 Section 2.2), for a client whose `client_id` is a metadata
+ *   document URL declaring it: `client_assertion_type` and a signed `client_assertion`
  *
  * **PKCE Verification:**
  * If authorization used PKCE, the `code_verifier` must be provided and will be
@@ -72,10 +84,9 @@ export function oAuthProviderOauthToken(
 ): APIPromise<
   Result<
     models.OAuthTokenResponse,
-    | errors.BadRequest
+    | errors.OauthTokenBadRequest
     | errors.OAuthErrorResponse
-    | errors.OAuthClientManagementRateLimitError
-    | errors.ErrorResponse
+    | errors.OauthTokenInternalServerError
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -101,10 +112,9 @@ async function $do(
   [
     Result<
       models.OAuthTokenResponse,
-      | errors.BadRequest
+      | errors.OauthTokenBadRequest
       | errors.OAuthErrorResponse
-      | errors.OAuthClientManagementRateLimitError
-      | errors.ErrorResponse
+      | errors.OauthTokenInternalServerError
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -182,10 +192,9 @@ async function $do(
 
   const [result] = await M.match<
     models.OAuthTokenResponse,
-    | errors.BadRequest
+    | errors.OauthTokenBadRequest
     | errors.OAuthErrorResponse
-    | errors.OAuthClientManagementRateLimitError
-    | errors.ErrorResponse
+    | errors.OauthTokenInternalServerError
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -196,10 +205,10 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.OAuthTokenResponse$inboundSchema),
-    M.jsonErr(400, errors.BadRequest$inboundSchema),
-    M.jsonErr(401, errors.OAuthErrorResponse$inboundSchema),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr(400, errors.OauthTokenBadRequest$inboundSchema),
+    M.jsonErr([401, 429], errors.OAuthErrorResponse$inboundSchema),
+    M.jsonErr(500, errors.OauthTokenInternalServerError$inboundSchema),
+    M.jsonErr(503, errors.OAuthErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

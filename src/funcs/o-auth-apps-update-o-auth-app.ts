@@ -44,7 +44,7 @@ import { Result } from "../types/fp.js";
  * `PUT /oauth-clients/{appId}/token-identity`. An application that already allows the grant without a
  * service account predates this rule and can still be edited.
  *
- * Creator-only: even org admins cannot edit apps owned by other users.
+ * Creator-only, for org admins too: an admin can view, suspend, activate or delete another person's app, but changing it could redirect the codes of everyone who consents to it or mint tokens that act as its creator. An admin gets `404`, as a member does.
  *
  * When modifying `allowedScopes`, the new set must remain a subset of the caller's role-aware scope list (same rule as `GET /oauth-clients/scopes`). The Zod refine on `updateAppSchema` only looks at the body: it refuses `allowedGrantTypes` containing `authorization_code` together with an empty `redirectUris` (`400 VALIDATION_ERROR`), but sending `authorization_code` without `redirectUris` is accepted even when the stored app has no redirect URI.
  *
@@ -59,9 +59,8 @@ export function oAuthAppsUpdateOAuthApp(
 ): APIPromise<
   Result<
     models.UpdateOAuthAppResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -87,9 +86,8 @@ async function $do(
   [
     Result<
       models.UpdateOAuthAppResponse,
-      | errors.ApplicationJsonErrorResponse
-      | errors.OAuthClientManagementRateLimitError
       | errors.ErrorResponse
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -177,9 +175,8 @@ async function $do(
 
   const [result] = await M.match<
     models.UpdateOAuthAppResponse,
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
     | errors.ErrorResponse
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -190,11 +187,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.UpdateOAuthAppResponse$inboundSchema),
-    M.jsonErr(
-      [400, 401, 403, 404, 409],
-      errors.ApplicationJsonErrorResponse$inboundSchema,
-    ),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

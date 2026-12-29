@@ -11,7 +11,7 @@ let value: AuthStep = {
   order: 2673.49,
   allowedMethods: [
     {
-      type: "microsoft",
+      type: "samlSso",
     },
   ],
 };

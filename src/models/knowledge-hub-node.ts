@@ -83,6 +83,36 @@ export type KnowledgeHubNodePermission = {
 };
 
 /**
+ * Who wrote the record. Record rows only; `null` or absent for apps, groups and folders, and when no author is known.
+ */
+export type KnowledgeHubNodeAuthor = {
+  /**
+   * User or person node id.
+   */
+  id: string;
+  name?: string | null | undefined;
+  /**
+   * True when the person is you.
+   */
+  isCurrentUser: boolean;
+};
+
+/**
+ * Who last changed the record. Record rows only; `null` or absent otherwise.
+ */
+export type KnowledgeHubNodeLastModifiedBy = {
+  /**
+   * User or person node id.
+   */
+  id: string;
+  name?: string | null | undefined;
+  /**
+   * True when the person is you.
+   */
+  isCurrentUser: boolean;
+};
+
+/**
  * One element of `items`. The live API keeps keys stable and sets
  *
  * @remarks
@@ -147,6 +177,18 @@ export type KnowledgeHubNode = {
    */
   reason: string | null;
   /**
+   * User id of the person who added a collection item; `null` when the item records none (connector items, apps).
+   */
+  uploadedBy: string | null;
+  /**
+   * Vector points written so far (one per chunk or image). Set only while `indexingStatus` is `IN_PROGRESS` and the record is embedding; `null` for every other status. Never greater than `embedTotal`.
+   */
+  embedDone: number | null;
+  /**
+   * Distinct vector points the record needs (one per chunk or image). Set only while `indexingStatus` is `IN_PROGRESS` and the record is embedding; `null` for every other status. `embedDone` and `embedTotal` are both set or both `null`.
+   */
+  embedTotal: number | null;
+  /**
    * True for internal/system nodes that do not originate from a source.
    */
   isInternal: boolean;
@@ -185,6 +227,14 @@ export type KnowledgeHubNode = {
    * applicable; otherwise `null`.
    */
   sharingStatus: string | null;
+  /**
+   * Who wrote the record. Record rows only; `null` or absent for apps, groups and folders, and when no author is known.
+   */
+  author?: KnowledgeHubNodeAuthor | null | undefined;
+  /**
+   * Who last changed the record. Record rows only; `null` or absent otherwise.
+   */
+  lastModifiedBy?: KnowledgeHubNodeLastModifiedBy | null | undefined;
 };
 
 /** @internal */
@@ -241,6 +291,46 @@ export function knowledgeHubNodePermissionFromJSON(
 }
 
 /** @internal */
+export const KnowledgeHubNodeAuthor$inboundSchema: z.ZodMiniType<
+  KnowledgeHubNodeAuthor,
+  unknown
+> = z.object({
+  id: types.string(),
+  name: z.optional(z.nullable(types.string())),
+  isCurrentUser: types.boolean(),
+});
+
+export function knowledgeHubNodeAuthorFromJSON(
+  jsonString: string,
+): SafeParseResult<KnowledgeHubNodeAuthor, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => KnowledgeHubNodeAuthor$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'KnowledgeHubNodeAuthor' from JSON`,
+  );
+}
+
+/** @internal */
+export const KnowledgeHubNodeLastModifiedBy$inboundSchema: z.ZodMiniType<
+  KnowledgeHubNodeLastModifiedBy,
+  unknown
+> = z.object({
+  id: types.string(),
+  name: z.optional(z.nullable(types.string())),
+  isCurrentUser: types.boolean(),
+});
+
+export function knowledgeHubNodeLastModifiedByFromJSON(
+  jsonString: string,
+): SafeParseResult<KnowledgeHubNodeLastModifiedBy, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => KnowledgeHubNodeLastModifiedBy$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'KnowledgeHubNodeLastModifiedBy' from JSON`,
+  );
+}
+
+/** @internal */
 export const KnowledgeHubNode$inboundSchema: z.ZodMiniType<
   KnowledgeHubNode,
   unknown
@@ -257,6 +347,9 @@ export const KnowledgeHubNode$inboundSchema: z.ZodMiniType<
   recordGroupType: types.nullable(types.string()),
   indexingStatus: types.nullable(types.string()),
   reason: types.nullable(types.string()),
+  uploadedBy: types.nullable(types.string()),
+  embedDone: types.nullable(types.number()),
+  embedTotal: types.nullable(types.number()),
   isInternal: types.boolean(),
   isPlaceholder: types.boolean(),
   createdAt: types.number(),
@@ -271,6 +364,12 @@ export const KnowledgeHubNode$inboundSchema: z.ZodMiniType<
     z.lazy(() => KnowledgeHubNodePermission$inboundSchema),
   ),
   sharingStatus: types.nullable(types.string()),
+  author: z.optional(
+    z.nullable(z.lazy(() => KnowledgeHubNodeAuthor$inboundSchema)),
+  ),
+  lastModifiedBy: z.optional(
+    z.nullable(z.lazy(() => KnowledgeHubNodeLastModifiedBy$inboundSchema)),
+  ),
 });
 
 export function knowledgeHubNodeFromJSON(

@@ -31,20 +31,24 @@ import { Result } from "../types/fp.js";
  * Save filter selections (deprecated)
  *
  * @remarks
- * <b>Deprecated.</b> Save filters with
- * <code>PUT /connectors/{connectorId}/config/filters-sync</code> instead, which is what the
- * PipesHub app uses. That route takes <code>{sync?, filters?: {sync, indexing}}</code>. It ignores the
- * flat <code>filters</code> map this one takes: the call still returns 200, but nothing is saved.
+ * **Deprecated.** Save filters with
+ * `PUT /connectors/{connectorId}/config/filters-sync` instead, which is what the
+ * PipesHub app uses. That route takes `{sync?, filters?: {sync, indexing}}`. It ignores the
+ * flat `filters` map this one takes: the call still returns 200, but nothing is saved.
  * It also refuses while the connector is active, so disable it first.
- * This endpoint will be removed in a future release.<br><br>
- * What this endpoint saves goes to <code>filters.values</code>, which sync does not read:
- * sync reads <code>filters.sync</code> and <code>filters.indexing</code>.<br><br>
- * Save the user's filter selections for a connector.<br><br>
- * <b>Request:</b><br>
- * <code>filters</code> must hold at least one entry: <code>{"filters": {}}</code> is
- * refused with <code>400</code>. The server stores whatever it is given under the
+ * This endpoint will be removed in a future release.
+ *
+ * What this endpoint saves goes to `filters.values`, which sync does not read:
+ * sync reads `filters.sync` and `filters.indexing`.
+ *
+ * Save the user's filter selections for a connector.
+ *
+ * **Request:**
+ *
+ * `filters` must hold at least one entry: `{"filters": {}}` is
+ * refused with `400`. The server stores whatever it is given under the
  * connector's saved filter values without checking it against the filter schema.
- * Use <code>PUT /connectors/{connectorId}/config/filters-sync</code> to save typed
+ * Use `PUT /connectors/{connectorId}/config/filters-sync` to save typed
  * sync and indexing filters.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
@@ -185,7 +189,7 @@ async function $do(
   >(
     M.json(200, operations.SaveConnectorFiltersResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

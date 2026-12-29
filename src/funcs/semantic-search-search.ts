@@ -55,11 +55,14 @@ import { Result } from "../types/fp.js";
  * with ranked matches, each carrying a relevance score and the
  * source document's metadata. Past searches can be retrieved via
  * `GET /search`. With `saveHistory: false` nothing is saved and
- * there is no `searchId`.
+ * there is no `searchId`. Nothing is saved either when the answer has
+ * no `searchResults` and `storageIncomplete` is `true` (records matched
+ * by name only, in `unindexedMatches`): a saved search keeps neither the
+ * flag nor those matches, so it would read back later as a search that
+ * matched nothing.
  *
- * **Scopes:** an OAuth token needs `semantic:write`. The gateway also lets a token holding
- * only `semantic:read` through, but the search service then refuses it with the same `403`
- * ("Insufficient scope. Required: semantic:write"). Known defect.
+ * **Scopes:** an OAuth token needs `semantic:read` or `semantic:write`; either one is enough, so
+ * the requirement below names the smaller one.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -134,7 +137,7 @@ async function $do(
     options: client._options,
     baseURL: options?.serverURL ?? client._baseURL ?? "",
     operationID: "search",
-    oAuth2Scopes: ["semantic:write"],
+    oAuth2Scopes: ["semantic:read"],
 
     resolvedSecurity: requestSecurity,
 
@@ -189,10 +192,13 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.SemanticSearchExecuteResponse$inboundSchema),
-    M.jsonErr([400, 401, 403, 404, 422], errors.ErrorResponse$inboundSchema),
-    M.jsonErr([500, 503, 504], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(
+      [400, 401, 403, 404, 409, 422],
+      errors.ErrorResponse$inboundSchema,
+    ),
+    M.jsonErr([500, 502, 503, 504], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
-    M.fail([502, "5XX"]),
+    M.fail("5XX"),
   )(response, req, { extraFields: responseFields });
   if (!result.ok) {
     return [result, { status: "complete", request: req, response }];

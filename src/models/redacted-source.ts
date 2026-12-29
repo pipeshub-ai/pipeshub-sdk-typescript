@@ -4,26 +4,60 @@
 
 import * as z from "zod/v4-mini";
 import { safeParse } from "../lib/schemas.js";
-import { ClosedEnum } from "../types/enums.js";
+import * as openEnums from "../types/enums.js";
+import { OpenEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
 
+/**
+ * `no_access`: the source is not the viewer's to read (shared chats and
+ *
+ * @remarks
+ * searches). `no_longer_accessible`: the viewer's own saved search holds
+ * a hit on a record they can no longer read. `access_check_unavailable`:
+ * access could not be confirmed; try again. Left out of a source stored
+ * that way: a copied question's.
+ */
 export const Reason = {
   NoAccess: "no_access",
+  NoLongerAccessible: "no_longer_accessible",
+  AccessCheckUnavailable: "access_check_unavailable",
 } as const;
-export type Reason = ClosedEnum<typeof Reason>;
+/**
+ * `no_access`: the source is not the viewer's to read (shared chats and
+ *
+ * @remarks
+ * searches). `no_longer_accessible`: the viewer's own saved search holds
+ * a hit on a record they can no longer read. `access_check_unavailable`:
+ * access could not be confirmed; try again. Left out of a source stored
+ * that way: a copied question's.
+ */
+export type Reason = OpenEnum<typeof Reason>;
 
 /**
  * Stands in for a source the viewer of a shared chat or search cannot read:
  *
  * @remarks
  * a citation, reference, filter node or search hit with no id, name, link or
- * text. Only the owner of a conversation or search sees every source.
+ * text. Only the owner of a conversation or search sees every source. An
+ * assistant answer that used a record its reader cannot read is withheld as
+ * a whole (`HiddenAnswer`), the owner's included. A viewer never receives
+ * the reasoning, tool steps or tool results of another user's message, nor
+ * the text the model wrote between its steps.
  */
 export type RedactedSource = {
   redacted: true;
-  reason: Reason;
+  /**
+   * `no_access`: the source is not the viewer's to read (shared chats and
+   *
+   * @remarks
+   * searches). `no_longer_accessible`: the viewer's own saved search holds
+   * a hit on a record they can no longer read. `access_check_unavailable`:
+   * access could not be confirmed; try again. Left out of a source stored
+   * that way: a copied question's.
+   */
+  reason?: Reason | undefined;
   /**
    * A neutral label (`Restricted source`).
    */
@@ -31,12 +65,11 @@ export type RedactedSource = {
 };
 
 /** @internal */
-export const Reason$inboundSchema: z.ZodMiniEnum<typeof Reason> = z.enum(
-  Reason,
-);
+export const Reason$inboundSchema: z.ZodMiniType<Reason, unknown> = openEnums
+  .inboundSchema(Reason);
 /** @internal */
-export const Reason$outboundSchema: z.ZodMiniEnum<typeof Reason> =
-  Reason$inboundSchema;
+export const Reason$outboundSchema: z.ZodMiniType<string, Reason> = openEnums
+  .outboundSchema(Reason);
 
 /** @internal */
 export const RedactedSource$inboundSchema: z.ZodMiniType<
@@ -44,13 +77,13 @@ export const RedactedSource$inboundSchema: z.ZodMiniType<
   unknown
 > = z.object({
   redacted: types.literal(true),
-  reason: Reason$inboundSchema,
+  reason: types.optional(Reason$inboundSchema),
   name: types.optional(types.string()),
 });
 /** @internal */
 export type RedactedSource$Outbound = {
   redacted: true;
-  reason: string;
+  reason?: string | undefined;
   name?: string | undefined;
 };
 
@@ -60,7 +93,7 @@ export const RedactedSource$outboundSchema: z.ZodMiniType<
   RedactedSource
 > = z.object({
   redacted: z.literal(true),
-  reason: Reason$outboundSchema,
+  reason: z.optional(Reason$outboundSchema),
   name: z.optional(z.string()),
 });
 

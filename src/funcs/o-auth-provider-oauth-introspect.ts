@@ -42,6 +42,12 @@ import { Result } from "../types/fp.js";
  * **Response:**
  * - Active token: Returns `active: true` with token metadata
  * - Invalid/expired/revoked token: Returns only `active: false`
+ * - PipesHub could not read the token: `503 temporarily_unavailable`; keep the token and retry
+ *
+ * **Client Authentication:** `Authorization: Basic base64(client_id:client_secret)`
+ * (client_secret_basic), or `client_id` and `client_secret` in the body (client_secret_post).
+ * Credentials in both the header and the body must match, or the request is refused
+ * with `400 invalid_request`.
  */
 export function oAuthProviderOauthIntrospect(
   client: PipeshubCore,
@@ -50,9 +56,9 @@ export function oAuthProviderOauthIntrospect(
 ): APIPromise<
   Result<
     models.OAuthIntrospectResponse,
-    | errors.ErrorResponse
+    | errors.OauthIntrospectBadRequest
     | errors.OAuthErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.ErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -78,9 +84,9 @@ async function $do(
   [
     Result<
       models.OAuthIntrospectResponse,
-      | errors.ErrorResponse
+      | errors.OauthIntrospectBadRequest
       | errors.OAuthErrorResponse
-      | errors.OAuthClientManagementRateLimitError
+      | errors.ErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -158,9 +164,9 @@ async function $do(
 
   const [result] = await M.match<
     models.OAuthIntrospectResponse,
-    | errors.ErrorResponse
+    | errors.OauthIntrospectBadRequest
     | errors.OAuthErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.ErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -171,10 +177,10 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.OAuthIntrospectResponse$inboundSchema),
-    M.jsonErr(400, errors.ErrorResponse$inboundSchema),
-    M.jsonErr(401, errors.OAuthErrorResponse$inboundSchema),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr(400, errors.OauthIntrospectBadRequest$inboundSchema),
+    M.jsonErr([401, 429], errors.OAuthErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr(503, errors.OAuthErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

@@ -50,6 +50,11 @@ import { Result } from "../types/fp.js";
  * A record that does not exist, one the caller has no access to and one that is in the
  * trash all answer `404` with the same message, so a record's existence is not revealed.
  *
+ * **Opening content.** A request that carries the header `X-Record-Content-Open: 1` is
+ * the first call of a content open. For a record from a connected source it also refuses
+ * what the content route would refuse: `404` when the connector no longer exists and
+ * `409` when it is disabled. Without the header the answer is unchanged.
+ *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
 export function knowledgeBaseGetRecordById(

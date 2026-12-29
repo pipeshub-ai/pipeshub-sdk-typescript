@@ -36,7 +36,19 @@ import { Result } from "../types/fp.js";
  * caller, including every message up to and including `messageId`. The
  * original conversation is left unchanged.
  *
- * Only the owner of the conversation can fork it; anyone else gets 404.
+ * Only the owner of the conversation can fork it, unless collaborative
+ * chats are on, where the rules of `forkConversation` apply. Anyone else
+ * gets 404.
+ *
+ * The copy stands on its own. Copied messages keep their text, saved
+ * steps (`parts`) and attachments and are marked `copied: true`, but
+ * they name none of the original's runs: a run's timeline, follow-ups
+ * and activity are read only through the conversation it ran in.
+ * Citations become new documents of the fork's own, so erasing either
+ * conversation leaves the other whole. A collaborator's turn becomes a
+ * placeholder (`foreignTurn: true`). A fork of a conversation on the
+ * durable agent harness stays on it, with a workspace of its own that
+ * starts empty.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -183,7 +195,7 @@ async function $do(
   >(
     M.json(201, models.ForkConversationResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

@@ -45,6 +45,10 @@ import { Result } from "../types/fp.js";
  *
  * **Update semantics**
  *
+ * A connected app with a knowledge limit can add only knowledge its limit covers; any other source is a
+ * 400. A source already on the agent that its limit does not cover whole stays as it is, whether
+ * `knowledge` names it or not.
+ *
  * Only fields present in the request body are updated. `models` may be
  * omitted (the agent's existing models are kept), set to an empty array
  * (clears the agent's models so it falls back to the organization's
@@ -55,8 +59,31 @@ import { Result } from "../types/fp.js";
  * **Permissions**
  *
  * The authenticated user must have `can_edit` on the agent (typically the
- * owner). Service-account and `shareWithOrg` transitions follow additional
- * Python business rules.
+ * owner). Turning on `shareWithOrg` for an agent that is not shared also
+ * needs `can_share`. Converting a regular agent into a service-account
+ * agent (changing `isServiceAccount` from `false` to `true`) is limited
+ * to the agent's owner or an organization administrator, because a
+ * service-account agent searches with its creator's access unless it is
+ * bound to a service account (`serviceAccountUserId`). A conversion
+ * may turn on `shareWithOrg` in the same request without `can_share`.
+ * Resending `isServiceAccount: true` for an agent that is already a
+ * service-account agent needs no extra permission. Changing the
+ * `knowledge` of a service-account agent that has no
+ * `serviceAccountUserId` is also limited to its owner or an
+ * administrator, because it searches with its creator's access. What
+ * counts is what the agent can search: resending the same sources with
+ * the same record-group and record limits, in any order or spelling, is
+ * not a change, while adding or removing a source or changing its
+ * limits, including narrowing one, is.
+ *
+ * On a service-account agent bound to a service account, an editor who
+ * is neither its owner nor an administrator may keep, narrow or remove a
+ * team connector without an access limit, but not widen or lift its
+ * limit. They may add one only with a limit, to items they can open,
+ * and with access to that connector; adding it whole is the owner's or
+ * an administrator's call, also when it was on the agent before. An
+ * added connector they have no access to is answered with 400, like one
+ * that does not exist.
  *
  * **Success response**
  *
@@ -197,8 +224,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.AgentUpdateResponse$inboundSchema),
-    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

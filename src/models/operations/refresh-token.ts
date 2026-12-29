@@ -5,12 +5,14 @@
 import * as z from "zod/v4-mini";
 
 export type RefreshTokenSecurity = {
-  scopedToken: string;
+  scopedToken?: string | undefined;
+  sessionCookie?: string | undefined;
 };
 
 /** @internal */
 export type RefreshTokenSecurity$Outbound = {
-  scopedToken: string;
+  scopedToken?: string | undefined;
+  sessionCookie?: string | undefined;
 };
 
 /** @internal */
@@ -18,7 +20,8 @@ export const RefreshTokenSecurity$outboundSchema: z.ZodMiniType<
   RefreshTokenSecurity$Outbound,
   RefreshTokenSecurity
 > = z.object({
-  scopedToken: z.string(),
+  scopedToken: z.optional(z.string()),
+  sessionCookie: z.optional(z.string()),
 });
 
 export function refreshTokenSecurityToJSON(

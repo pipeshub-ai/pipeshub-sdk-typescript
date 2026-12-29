@@ -31,27 +31,30 @@ import { Result } from "../types/fp.js";
  * Toggle connector sync or agent
  *
  * @remarks
- * Flip a connector's sync or agent use: each call turns it on when it is off and
- * off when it is on. Read <code>isActive</code> / <code>isAgentActive</code> first. Turning sync on
- * starts the first sync.<br><br>
- * <b>Toggle Types:</b><br>
- * <ul>
- * <li><code>sync</code> - data synchronization</li>
- * <li><code>agent</code> - use by AI agents</li>
- * </ul>
- * <b>Before Sync Can Be Turned On:</b><br>
- * <ul>
- * <li>The connector is configured (<code>isConfigured: true</code>)</li>
- * <li>OAuth connectors: sign-in has completed</li>
- * <li>The connection test against the source passes</li>
- * <li>For agent: the connector supports agents (<code>supportsAgent: true</code>)</li>
- * <li>Local FS: must be enabled from the owner device via the desktop app, which sends <code>deviceId</code> and <code>deviceName</code>. The first enable claims that device as owner.</li>
- * </ul>
- * <b>Permissions:</b><br>
- * <ul>
- * <li>Team scope: Requires admin</li>
- * <li>Personal scope: Only creator can toggle</li>
- * </ul>
+ * Turn a connector's sync or agent use on or off. Send `enabled` with the state you
+ * want: a call for the state the connector is already in changes nothing and answers
+ * `changed: false`, so a request can be sent again safely after a dropped connection
+ * or a timeout. Without `enabled` the call flips the current state (on when off, off
+ * when on); sent twice, that turns the connector back, so read `isActive` /
+ * `isAgentActive` first. Turning sync on starts the first sync.
+ *
+ * **Toggle Types:**
+ *
+ * - `sync` - data synchronization
+ * - `agent` - use by AI agents
+ *
+ * **Before Sync Can Be Turned On:**
+ *
+ * - The connector is configured (`isConfigured: true`)
+ * - OAuth connectors: sign-in has completed
+ * - The connection test against the source passes
+ * - For agent: the connector supports agents (`supportsAgent: true`)
+ * - Local FS: must be enabled from the owner device via the desktop app, which sends `deviceId` and `deviceName`. The first enable claims that device as owner.
+ *
+ * **Permissions:**
+ *
+ * - Team scope: Requires admin
+ * - Personal scope: Only creator can toggle
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -62,8 +65,9 @@ export function connectorControlToggleConnector(
 ): APIPromise<
   Result<
     operations.ToggleConnectorResponse,
-    | errors.ErrorResponse
     | errors.ToggleConnectorConflict
+    | errors.ErrorResponse
+    | errors.ToggleConnectorTooManyRequests
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -89,8 +93,9 @@ async function $do(
   [
     Result<
       operations.ToggleConnectorResponse,
-      | errors.ErrorResponse
       | errors.ToggleConnectorConflict
+      | errors.ErrorResponse
+      | errors.ToggleConnectorTooManyRequests
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -178,8 +183,9 @@ async function $do(
 
   const [result] = await M.match<
     operations.ToggleConnectorResponse,
-    | errors.ErrorResponse
     | errors.ToggleConnectorConflict
+    | errors.ErrorResponse
+    | errors.ToggleConnectorTooManyRequests
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -190,9 +196,10 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, operations.ToggleConnectorResponse$inboundSchema),
-    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
     M.jsonErr(409, errors.ToggleConnectorConflict$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([400, 401, 403, 404, 424], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.ToggleConnectorTooManyRequests$inboundSchema),
+    M.jsonErr([500, 502, 503, 504], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

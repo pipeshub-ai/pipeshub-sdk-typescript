@@ -6,7 +6,14 @@ import * as z from "zod/v4-mini";
 import { ClosedEnum } from "../../types/enums.js";
 
 /**
- * Field to sort messages by
+ * How the page's messages are ordered. `createdAt`, the default,
+ *
+ * @remarks
+ * keeps the order the messages are stored in, which is the order of
+ * the conversation. Their timestamps are not compared: in a private
+ * copy of a shared chat, the stand-in for another person's turn
+ * carries the time of the copy. `messageType` and `content` sort
+ * the page by that field.
  */
 export const GetAgentConversationByIdSortBy = {
   CreatedAt: "createdAt",
@@ -14,14 +21,21 @@ export const GetAgentConversationByIdSortBy = {
   Content: "content",
 } as const;
 /**
- * Field to sort messages by
+ * How the page's messages are ordered. `createdAt`, the default,
+ *
+ * @remarks
+ * keeps the order the messages are stored in, which is the order of
+ * the conversation. Their timestamps are not compared: in a private
+ * copy of a shared chat, the stand-in for another person's turn
+ * carries the time of the copy. `messageType` and `content` sort
+ * the page by that field.
  */
 export type GetAgentConversationByIdSortBy = ClosedEnum<
   typeof GetAgentConversationByIdSortBy
 >;
 
 /**
- * Filter messages by type. An empty value is read as not sent.
+ * Has no effect: every message of the page is returned. An empty value is read as not sent.
  */
 export const GetAgentConversationByIdMessageType = {
   Unknown: "",
@@ -32,7 +46,7 @@ export const GetAgentConversationByIdMessageType = {
   System: "system",
 } as const;
 /**
- * Filter messages by type. An empty value is read as not sent.
+ * Has no effect: every message of the page is returned. An empty value is read as not sent.
  */
 export type GetAgentConversationByIdMessageType = ClosedEnum<
   typeof GetAgentConversationByIdMessageType
@@ -50,36 +64,52 @@ export type GetAgentConversationByIdRequest = {
    */
   limit?: number | undefined;
   /**
-   * Field to sort messages by
+   * How the page's messages are ordered. `createdAt`, the default,
+   *
+   * @remarks
+   * keeps the order the messages are stored in, which is the order of
+   * the conversation. Their timestamps are not compared: in a private
+   * copy of a shared chat, the stand-in for another person's turn
+   * carries the time of the copy. `messageType` and `content` sort
+   * the page by that field.
    */
   sortBy?: GetAgentConversationByIdSortBy | undefined;
   /**
-   * Sort direction. `asc` sorts ascending; any other value, including
+   * Accepted, and returned in the response's `filters`, where any value
    *
    * @remarks
-   * an unrecognised one, is read as `desc` and is not refused.
+   * other than `asc`, including an unrecognised one, is read as `desc`
+   * and is not refused. It does not change the order of the page:
+   * `createdAt` keeps the stored order whichever direction is asked
+   * for, and `messageType` and `content` sort ascending.
    */
   sortOrder?: string | undefined;
   /**
-   * Filter messages created on or after this date, as an ISO 8601 date
+   * Has no effect: every message of the page is returned. An ISO 8601 date
    *
    * @remarks
    * or date-time. The validator accepts any string JavaScript `Date` can
    * parse (so also forms like `May 1 2020` or `2999/01/01`); one it
    * cannot parse returns HTTP 400. An empty value is read as not sent.
+   *
+   * @deprecated field: This will be removed in a future release, please migrate away from it as soon as possible.
    */
   startDate?: string | undefined;
   /**
-   * Filter messages created on or before this date, as an ISO 8601 date
+   * Has no effect: every message of the page is returned. An ISO 8601 date
    *
    * @remarks
    * or date-time. The validator accepts any string JavaScript `Date` can
    * parse (so also forms like `May 1 2020` or `2999/01/01`); one it
    * cannot parse returns HTTP 400. An empty value is read as not sent.
+   *
+   * @deprecated field: This will be removed in a future release, please migrate away from it as soon as possible.
    */
   endDate?: string | undefined;
   /**
-   * Filter messages by type. An empty value is read as not sent.
+   * Has no effect: every message of the page is returned. An empty value is read as not sent.
+   *
+   * @deprecated field: This will be removed in a future release, please migrate away from it as soon as possible.
    */
   messageType?: GetAgentConversationByIdMessageType | undefined;
 };

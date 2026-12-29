@@ -17,7 +17,11 @@ import { SDKValidationError } from "./errors/sdk-validation-error.js";
  */
 export type OAuthUserInfoResponse = {
   /**
-   * User ID
+   * Subject identifier (OpenID Connect Core 5.3.2), the user's ID
+   */
+  sub: string;
+  /**
+   * User ID, the same value as `sub`
    */
   userId: string;
   /**
@@ -41,10 +45,6 @@ export type OAuthUserInfoResponse = {
    */
   emailVerified?: boolean | undefined;
   /**
-   * Profile picture URL
-   */
-  picture?: string | undefined;
-  /**
    * Last profile update timestamp (Unix epoch)
    */
   updatedAt?: number | undefined;
@@ -56,13 +56,13 @@ export const OAuthUserInfoResponse$inboundSchema: z.ZodMiniType<
   unknown
 > = z.pipe(
   z.object({
+    sub: types.string(),
     user_id: types.string(),
     name: types.optional(types.string()),
     given_name: types.optional(types.string()),
     family_name: types.optional(types.string()),
     email: types.optional(types.string()),
     email_verified: types.optional(types.boolean()),
-    picture: types.optional(types.string()),
     updated_at: types.optional(types.number()),
   }),
   z.transform((v) => {

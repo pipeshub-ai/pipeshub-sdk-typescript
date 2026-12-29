@@ -33,6 +33,8 @@ import { Result } from "../types/fp.js";
  *
  * @remarks
  * Retrieve a paginated list of agents available to the authenticated user.
+ * A connected app with a knowledge limit is shown a knowledge source outside its limit by its id,
+ * without its name or the titles of its folders and files.
  *
  * **Overview**
  *
@@ -188,7 +190,7 @@ async function $do(
   >(
     M.json(200, models.AgentListResponse$inboundSchema),
     M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 502, 503, 504], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

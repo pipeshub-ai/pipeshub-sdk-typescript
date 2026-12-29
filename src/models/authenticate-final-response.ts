@@ -4,12 +4,28 @@
 
 import * as z from "zod/v4-mini";
 import { safeParse } from "../lib/schemas.js";
+import { ClosedEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
 
 /**
- * All authentication steps complete; JWT tokens returned
+ * Present when the refresh token was set as the `sessionCookie` cookie.
+ */
+export const Session = {
+  Cookie: "cookie",
+} as const;
+/**
+ * Present when the refresh token was set as the `sessionCookie` cookie.
+ */
+export type Session = ClosedEnum<typeof Session>;
+
+/**
+ * All authentication steps complete. The access token is in the body; the refresh token is
+ *
+ * @remarks
+ * in the body (`refreshToken`) unless the request sent `x-pipeshub-session: cookie`, in which
+ * case it is set as the HttpOnly session cookie and the body says `session: cookie` instead.
  */
 export type AuthenticateFinalResponse = {
   /**
@@ -21,10 +37,19 @@ export type AuthenticateFinalResponse = {
    */
   accessToken: string;
   /**
-   * JWT refresh token (7 days expiry)
+   * JWT refresh token (7 days expiry). Absent when it was set as the session cookie.
    */
-  refreshToken: string;
+  refreshToken?: string | undefined;
+  /**
+   * Present when the refresh token was set as the `sessionCookie` cookie.
+   */
+  session?: Session | undefined;
 };
+
+/** @internal */
+export const Session$inboundSchema: z.ZodMiniEnum<typeof Session> = z.enum(
+  Session,
+);
 
 /** @internal */
 export const AuthenticateFinalResponse$inboundSchema: z.ZodMiniType<
@@ -33,7 +58,8 @@ export const AuthenticateFinalResponse$inboundSchema: z.ZodMiniType<
 > = z.object({
   message: types.string(),
   accessToken: types.string(),
-  refreshToken: types.string(),
+  refreshToken: types.optional(types.string()),
+  session: types.optional(Session$inboundSchema),
 });
 
 export function authenticateFinalResponseFromJSON(

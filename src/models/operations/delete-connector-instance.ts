@@ -27,7 +27,8 @@ export type DeleteConnectorInstanceStatus = ClosedEnum<
  * Deletion accepted. The connector is marked `DELETING` and removed in
  *
  * @remarks
- * the background, so a `GET` shortly afterwards answers `404`.
+ * the background, so a `GET` shortly afterwards answers `404`. Follow its
+ * progress with `GET /connectors/{connectorId}/deletion`.
  */
 export type DeleteConnectorInstanceResponse = {
   success: boolean;

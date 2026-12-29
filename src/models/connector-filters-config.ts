@@ -10,11 +10,11 @@ import {
 } from "./connector-filter-value.js";
 
 export type ConnectorFiltersConfigSync = {
-  values?: { [k: string]: ConnectorFilterValue } | undefined;
+  values: { [k: string]: ConnectorFilterValue };
 };
 
 export type Indexing = {
-  values?: { [k: string]: ConnectorFilterValue } | undefined;
+  values: { [k: string]: ConnectorFilterValue };
 };
 
 export type ConnectorFiltersConfig = {
@@ -24,7 +24,7 @@ export type ConnectorFiltersConfig = {
 
 /** @internal */
 export type ConnectorFiltersConfigSync$Outbound = {
-  values?: { [k: string]: ConnectorFilterValue$Outbound } | undefined;
+  values: { [k: string]: ConnectorFilterValue$Outbound };
 };
 
 /** @internal */
@@ -32,7 +32,7 @@ export const ConnectorFiltersConfigSync$outboundSchema: z.ZodMiniType<
   ConnectorFiltersConfigSync$Outbound,
   ConnectorFiltersConfigSync
 > = z.object({
-  values: z.optional(z.record(z.string(), ConnectorFilterValue$outboundSchema)),
+  values: z.record(z.string(), ConnectorFilterValue$outboundSchema),
 });
 
 export function connectorFiltersConfigSyncToJSON(
@@ -45,7 +45,7 @@ export function connectorFiltersConfigSyncToJSON(
 
 /** @internal */
 export type Indexing$Outbound = {
-  values?: { [k: string]: ConnectorFilterValue$Outbound } | undefined;
+  values: { [k: string]: ConnectorFilterValue$Outbound };
 };
 
 /** @internal */
@@ -53,7 +53,7 @@ export const Indexing$outboundSchema: z.ZodMiniType<
   Indexing$Outbound,
   Indexing
 > = z.object({
-  values: z.optional(z.record(z.string(), ConnectorFilterValue$outboundSchema)),
+  values: z.record(z.string(), ConnectorFilterValue$outboundSchema),
 });
 
 export function indexingToJSON(indexing: Indexing): string {

@@ -87,6 +87,10 @@ export type StoredAgentConversation = {
     | Array<StoredAgentConversationConversationError>
     | undefined;
   conversationSource?: StoredAgentConversationConversationSource | undefined;
+  /**
+   * The conversation's change counter; it goes up each time the conversation changes.
+   */
+  rev?: number | undefined;
   lastActivityAt?: number | undefined;
   createdAt?: Date | undefined;
   updatedAt?: Date | undefined;
@@ -196,6 +200,7 @@ export const StoredAgentConversation$inboundSchema: z.ZodMiniType<
     conversationSource: types.optional(
       StoredAgentConversationConversationSource$inboundSchema,
     ),
+    rev: types.optional(types.number()),
     lastActivityAt: types.optional(types.number()),
     createdAt: types.optional(types.date()),
     updatedAt: types.optional(types.date()),

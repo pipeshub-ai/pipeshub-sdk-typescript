@@ -3,9 +3,19 @@
  */
 
 import * as z from "zod/v4-mini";
+import { remap as remap$ } from "../../lib/primitives.js";
 import * as models from "../index.js";
 
 export type RegenerateAgentConversationMessageRequest = {
+  /**
+   * Names this turn so a client can send it again without a second run:
+   *
+   * @remarks
+   * a turn the durable agent harness admitted under the same key streams
+   * that run again. Without it, the body's `runId` names the turn.
+   * 1-128 characters of `A-Z a-z 0-9 . _ : -`; anything else is a `400`.
+   */
+  idempotencyKey?: string | undefined;
   /**
    * Stable key identifying the agent that owns this conversation.
    */
@@ -19,7 +29,7 @@ export type RegenerateAgentConversationMessageRequest = {
    */
   messageId: string;
   /**
-   * Regeneration payload requiring `chatMode: quick`.
+   * Regeneration payload requiring `chatMode`.
    *
    * @remarks
    */
@@ -28,6 +38,7 @@ export type RegenerateAgentConversationMessageRequest = {
 
 /** @internal */
 export type RegenerateAgentConversationMessageRequest$Outbound = {
+  "Idempotency-Key"?: string | undefined;
   agentKey: string;
   conversationId: string;
   messageId: string;
@@ -39,12 +50,20 @@ export const RegenerateAgentConversationMessageRequest$outboundSchema:
   z.ZodMiniType<
     RegenerateAgentConversationMessageRequest$Outbound,
     RegenerateAgentConversationMessageRequest
-  > = z.object({
-    agentKey: z.string(),
-    conversationId: z.string(),
-    messageId: z.string(),
-    body: models.AgentRegenerateRequest$outboundSchema,
-  });
+  > = z.pipe(
+    z.object({
+      idempotencyKey: z.optional(z.string()),
+      agentKey: z.string(),
+      conversationId: z.string(),
+      messageId: z.string(),
+      body: models.AgentRegenerateRequest$outboundSchema,
+    }),
+    z.transform((v) => {
+      return remap$(v, {
+        idempotencyKey: "Idempotency-Key",
+      });
+    }),
+  );
 
 export function regenerateAgentConversationMessageRequestToJSON(
   regenerateAgentConversationMessageRequest:

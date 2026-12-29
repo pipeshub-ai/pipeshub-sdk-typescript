@@ -17,15 +17,15 @@ import {
 import { SDKValidationError } from "./sdk-validation-error.js";
 
 /**
- * Conflict. Possible reasons:<br>
+ * Conflict. Possible reasons:
  *
  * @remarks
- * <ul>
- * <li>A sync is already running, or the connector is locked</li>
- * <li><code>DESKTOP_OFFLINE</code> - Local FS: the owner device's desktop app is not connected</li>
- * <li><code>DESKTOP_UNCLAIMED</code> - Local FS: no device owns the connector yet</li>
- * </ul>
- * Local FS refusals carry <code>details.code</code> and use the
+ *
+ * - A sync is already running, or the connector is locked
+ * - `DESKTOP_OFFLINE` - Local FS: the owner device's desktop app is not connected
+ * - `DESKTOP_UNCLAIMED` - Local FS: no device owns the connector yet
+ *
+ * Local FS refusals carry `details.code` and use the
  * LocalFsDesktopRefusal body; the others use the standard error body.
  */
 export type ResyncConnectorConflict =

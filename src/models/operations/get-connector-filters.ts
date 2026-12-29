@@ -24,8 +24,8 @@ export type GetConnectorFiltersRequest = {
  * Filter options retrieved. A connector whose auth type has no dynamic filter options
  *
  * @remarks
- * (for example <code>NONE</code> or <code>BASIC_AUTH</code>) and has saved settings gets an
- * empty <code>filterOptions</code> object.
+ * (for example `NONE` or `BASIC_AUTH`) and has saved settings gets an
+ * empty `filterOptions` object.
  */
 export type GetConnectorFiltersResponse = {
   success: boolean;

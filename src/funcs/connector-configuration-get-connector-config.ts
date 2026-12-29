@@ -31,13 +31,15 @@ import { Result } from "../types/fp.js";
  * Get connector configuration
  *
  * @remarks
- * Get the current configuration for a connector instance.<br><br>
- * <b>Security:</b><br>
- * Stored credentials and OAuth tokens (<code>credentials</code>, <code>oauth</code>)
- * are never returned. The saved <code>auth</code> values are returned so the
- * form can be edited, except that each secret (an <code>isSecret</code> or
- * <code>PASSWORD</code> field of the connector type's auth schema, and a
- * legacy <code>private_key</code>) comes back as <code>••••••••</code>.
+ * Get the current configuration for a connector instance.
+ *
+ * **Security:**
+ *
+ * Stored credentials and OAuth tokens (`credentials`, `oauth`)
+ * are never returned. The saved `auth` values are returned so the
+ * form can be edited, except that each secret (an `isSecret` or
+ * `PASSWORD` field of the connector type's auth schema, and a
+ * legacy `private_key`) comes back as `••••••••`.
  * Sending that mask back on a save keeps the stored value. A personal connector's configuration is only
  * readable by its creator: to anyone else, admins included, it is
  * answered `404` as if it did not exist. A team connector of another
@@ -178,7 +180,7 @@ async function $do(
   >(
     M.json(200, operations.GetConnectorConfigResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

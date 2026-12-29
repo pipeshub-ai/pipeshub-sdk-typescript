@@ -31,28 +31,41 @@ import { Result } from "../types/fp.js";
  * Get dynamic filter options
  *
  * @remarks
- * Get options for a dynamic filter field with pagination.<br><br>
- * <b>Overview:</b><br>
- * For filters with <code>optionSourceType: dynamic</code>, options are loaded
+ * Get options for a dynamic filter field with pagination.
+ *
+ * **Overview:**
+ *
+ * For filters with `optionSourceType: dynamic`, options are loaded
  * from the connected service. This supports pagination and search. The
  * connector is started on demand with its saved credentials, so the
- * connected service must be reachable.<br><br>
- * <b>Scoped options (GitLab):</b><br>
- * When fetching options for the <code>project_ids</code> filter key, pass
- * one or more <code>contextGroupPath</code> query parameters to restrict
+ * connected service must be reachable.
+ *
+ * **Scoped options (GitLab):**
+ *
+ * When fetching options for the `project_ids` filter key, pass
+ * one or more `contextGroupPath` query parameters to restrict
  * the returned repositories to those that belong to the specified GitLab
- * group namespace paths (e.g. <code>myorg/team</code>). This is used to
+ * group namespace paths (e.g. `myorg/team`). This is used to
  * populate the project filter after the user has selected groups. Other
- * connectors accept and ignore both group path parameters.<br><br>
- * <b>Examples:</b><br>
- * <ul>
- * <li>Google Drive folders list</li>
- * <li>Slack channels list</li>
- * <li>Confluence spaces list</li>
- * <li>GitLab groups list (<code>filterKey=group_ids</code>)</li>
- * <li>GitLab projects scoped to groups (<code>filterKey=project_ids&amp;contextGroupPath=myorg/team</code>)</li>
- * </ul>
- * Query parameters other than the six below are dropped without an error.
+ * connectors accept and ignore both group path parameters.
+ *
+ * **Examples:**
+ *
+ * - Google Drive folders list
+ * - Slack channels list
+ * - Confluence spaces list
+ * - GitLab groups list (`filterKey=group_ids`)
+ * - GitLab projects scoped to groups (`filterKey=project_ids&contextGroupPath=myorg/team`)
+ *
+ * **Labels of saved values:**
+ *
+ * Pass the values a filter has saved as repeated `ids` parameters to get their labels instead of a
+ * page of options, so a form can show them again (a renamed folder shows its new name). The answer holds one
+ * option per value that still names something, with that value as its `id`, and `missing`
+ * lists the values that name nothing any more. A connector that cannot look a filter's values up answers no
+ * options and no `missing`.
+ *
+ * Query parameters other than the seven below are dropped without an error.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -64,6 +77,7 @@ export function connectorFiltersGetFilterFieldOptions(
   Result<
     operations.GetFilterFieldOptionsResponse,
     | errors.ErrorResponse
+    | errors.GetFilterFieldOptionsTooManyRequests
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -90,6 +104,7 @@ async function $do(
     Result<
       operations.GetFilterFieldOptionsResponse,
       | errors.ErrorResponse
+      | errors.GetFilterFieldOptionsTooManyRequests
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -132,6 +147,7 @@ async function $do(
     "contextGroupPath": payload.contextGroupPath,
     "cursor": payload.cursor,
     "excludeContextGroupPath": payload.excludeContextGroupPath,
+    "ids": payload.ids,
     "limit": payload.limit,
     "page": payload.page,
     "search": payload.search,
@@ -194,6 +210,7 @@ async function $do(
   const [result] = await M.match<
     operations.GetFilterFieldOptionsResponse,
     | errors.ErrorResponse
+    | errors.GetFilterFieldOptionsTooManyRequests
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -204,8 +221,9 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, operations.GetFilterFieldOptionsResponse$inboundSchema),
-    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.GetFilterFieldOptionsTooManyRequests$inboundSchema),
+    M.jsonErr([500, 502, 503, 504], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

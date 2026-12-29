@@ -27,7 +27,7 @@ export type CreateOAuthConfigRequestConfig = {
    */
   clientId?: string | undefined;
   /**
-   * OAuth client secret; never in the create response, and returned by GET only to admins (masked when HIDE_SECRET_CONFIG is on)
+   * OAuth client secret; never in the create response, and returned by GET only to admins (masked unless the server sets HIDE_SECRET_CONFIG=false)
    */
   clientSecret?: string | undefined;
   /**

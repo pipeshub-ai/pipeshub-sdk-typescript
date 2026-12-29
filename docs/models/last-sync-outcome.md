@@ -1,6 +1,6 @@
 # LastSyncOutcome
 
-How the last sync run ended
+How the last sync run ended. `partial`: the sync ran to the end, but could not read all of the source or could not remove what is gone there.
 
 ## Example Usage
 
@@ -15,5 +15,5 @@ let value: LastSyncOutcome = "failed";
 ## Values
 
 ```typescript
-"succeeded" | "failed" | "stopped" | "skipped" | Unrecognized<string>
+"succeeded" | "partial" | "failed" | "stopped" | "skipped" | Unrecognized<string>
 ```

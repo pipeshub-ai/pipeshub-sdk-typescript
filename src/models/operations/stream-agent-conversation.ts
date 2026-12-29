@@ -3,9 +3,19 @@
  */
 
 import * as z from "zod/v4-mini";
+import { remap as remap$ } from "../../lib/primitives.js";
 import * as models from "../index.js";
 
 export type StreamAgentConversationRequest = {
+  /**
+   * Names this turn so a client can send it again without a second run:
+   *
+   * @remarks
+   * a turn the durable agent harness admitted under the same key streams
+   * that run again. Without it, the body's `runId` names the turn.
+   * 1-128 characters of `A-Z a-z 0-9 . _ : -`; anything else is a `400`.
+   */
+  idempotencyKey?: string | undefined;
   /**
    * Stable key identifying the agent that owns this conversation.
    */
@@ -18,6 +28,7 @@ export type StreamAgentConversationRequest = {
 
 /** @internal */
 export type StreamAgentConversationRequest$Outbound = {
+  "Idempotency-Key"?: string | undefined;
   agentKey: string;
   body: models.AgentStreamCreateConversationRequest$Outbound;
 };
@@ -26,10 +37,18 @@ export type StreamAgentConversationRequest$Outbound = {
 export const StreamAgentConversationRequest$outboundSchema: z.ZodMiniType<
   StreamAgentConversationRequest$Outbound,
   StreamAgentConversationRequest
-> = z.object({
-  agentKey: z.string(),
-  body: models.AgentStreamCreateConversationRequest$outboundSchema,
-});
+> = z.pipe(
+  z.object({
+    idempotencyKey: z.optional(z.string()),
+    agentKey: z.string(),
+    body: models.AgentStreamCreateConversationRequest$outboundSchema,
+  }),
+  z.transform((v) => {
+    return remap$(v, {
+      idempotencyKey: "Idempotency-Key",
+    });
+  }),
+);
 
 export function streamAgentConversationRequestToJSON(
   streamAgentConversationRequest: StreamAgentConversationRequest,

@@ -49,6 +49,9 @@ Use the `include` parameter to request additional sections:
 - `counts` — adds a `counts` summary broken down by node type
 - `breadcrumbs` — adds the breadcrumb trail (empty at root level)
 - `permissions` — adds the caller's permission flags
+- `exactTotal` — counts every item, where `pagination.exactTotalAvailable`
+  says that is possible, instead of answering a quick count. If that takes too
+  long or a source is syncing, `pagination.totalCapped` is still `true`
 
 **A connected app with a limit**
 
@@ -81,9 +84,9 @@ enforcement. Only nodes the caller can access are listed.
 
 **Request checking**
 
-This route has no request validator of its own; the query is passed on and
-checked by the connector service. Query parameters not listed here are
-ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
+The query is passed on and checked by the connector service. `kbIds` is
+refused with `400`: send collection ids in `connectorIds`. Other query
+parameters not listed here are ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
 (or `page` below 1 or `limit` outside 1-200, or either sent more than once) is answered
 `422`; a refused filter value is answered `400`.
 
@@ -109,6 +112,8 @@ async function run() {
     recordTypes: "FILE,CONFLUENCE_PAGE",
     origins: "CONNECTOR",
     connectorIds: "f3a4b5b6-5b6c-4e85-9097-3202cfe696fc",
+    authorIds: "0b9a4f1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b",
+    modifierIds: "0b9a4f1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b",
     indexingStatus: "COMPLETED,FAILED",
     createdAt: "gte:1700000000000,lte:1710000000000",
     updatedAt: "gte:1700000000000,lte:1710000000000",
@@ -145,6 +150,8 @@ async function run() {
     recordTypes: "FILE,CONFLUENCE_PAGE",
     origins: "CONNECTOR",
     connectorIds: "f3a4b5b6-5b6c-4e85-9097-3202cfe696fc",
+    authorIds: "0b9a4f1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b",
+    modifierIds: "0b9a4f1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b",
     indexingStatus: "COMPLETED,FAILED",
     createdAt: "gte:1700000000000,lte:1710000000000",
     updatedAt: "gte:1700000000000,lte:1710000000000",
@@ -230,9 +237,9 @@ whether the node exists.
 
 **Request checking**
 
-This route has no request validator of its own; the path values and the query
-are checked by the connector service. Query parameters not listed here are
-ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
+The path values and the query are checked by the connector service. `kbIds`
+is refused with `400`: send collection ids in `connectorIds`. Other query
+parameters not listed here are ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
 (or `page` below 1 or `limit` outside 1-200) is answered `422`; other refusals,
 `page` above 50 and an unusable `cursor` included, are `400`.
 
@@ -260,6 +267,8 @@ async function run() {
     recordTypes: "FILE,CONFLUENCE_PAGE",
     origins: "CONNECTOR",
     connectorIds: "f3a4b5b6-5b6c-4e85-9097-3202cfe696fc",
+    authorIds: "0b9a4f1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b",
+    modifierIds: "0b9a4f1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b",
     indexingStatus: "COMPLETED,FAILED",
     createdAt: "gte:1700000000000,lte:1710000000000",
     updatedAt: "gte:1700000000000,lte:1710000000000",
@@ -298,6 +307,8 @@ async function run() {
     recordTypes: "FILE,CONFLUENCE_PAGE",
     origins: "CONNECTOR",
     connectorIds: "f3a4b5b6-5b6c-4e85-9097-3202cfe696fc",
+    authorIds: "0b9a4f1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b",
+    modifierIds: "0b9a4f1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b",
     indexingStatus: "COMPLETED,FAILED",
     createdAt: "gte:1700000000000,lte:1710000000000",
     updatedAt: "gte:1700000000000,lte:1710000000000",

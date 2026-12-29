@@ -35,16 +35,17 @@ import { Result } from "../types/fp.js";
  *
  * **Overview:**
  *
- * Performs a soft delete by setting `isDeleted: true`. The conversation is
- * removed from listings but preserved in the database. All citations
- * referenced by messages in the conversation are also soft-deleted.
+ * Marks the conversation deleted (`isDeleted: true`) and, in the same
+ * transaction, schedules the erasure of everything stored for it: its
+ * running tasks are cancelled, then its messages, citations, artifacts
+ * and their files, workspace data and run journal content are erased
+ * within minutes. Nothing can be restored. The response is unchanged.
  *
  * **Permissions:**
  *
- * Only the conversation's owner can delete it. The lookup also allows a
- * user the conversation is shared with at `write` access, but it
- * requires the caller to be the owner as well, so such a user is
- * answered `404`.
+ * Only the conversation's owner (its initiator) can delete it. A share
+ * never grants deletion, whatever its `accessLevel`; anyone else gets
+ * `404` (`CONVERSATION_NOT_FOUND`).
  *
  * **Artifacts:** before the conversation is marked deleted, every artifact
  * the caller created in it is deleted for good (every version and stored
@@ -187,7 +188,7 @@ async function $do(
   >(
     M.json(200, operations.DeleteConversationByIdResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 502], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

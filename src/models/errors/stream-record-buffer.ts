@@ -17,10 +17,10 @@ import {
 } from "./stream-record-error-response.js";
 
 /**
- * Internal streaming failure, downstream conversion failure, or connector/backend
+ * Internal streaming failure, downstream conversion failure, or a 500 answered by the
  *
  * @remarks
- * error proxied by the gateway.
+ * connector service and relayed by the gateway.
  *
  * A JSON body larger than 10 MB, or a form-encoded body larger than 100 KB or with more than 1000 fields, is answered `413` by the app-wide body parsers instead, also before authentication.
  */
@@ -29,11 +29,9 @@ export type StreamRecordBufferInternalServerError =
   | ErrorResponse;
 
 /**
- * Forbidden. Returned when the OAuth token is missing the required `kb:read` scope
+ * Forbidden. Returned when the OAuth token is missing the required `kb:read` scope.
  *
  * @remarks
- * (`ErrorResponse`), or as `{"error": "You do not have permission to access this record"}`
- * when the caller has no access to the record or the record is in the trash.
  */
 export type Forbidden = ErrorResponse | StreamRecordErrorResponse;
 

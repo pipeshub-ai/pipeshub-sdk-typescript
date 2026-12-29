@@ -10,6 +10,10 @@ import { ClosedEnum, OpenEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
 import {
+  AgentHarnessConversationRunState,
+  AgentHarnessConversationRunState$inboundSchema,
+} from "./agent-harness-conversation-run-state.js";
+import {
   ConversationModelInfo,
   ConversationModelInfo$inboundSchema,
 } from "./conversation-model-info.js";
@@ -42,6 +46,10 @@ export type AgentConversationListItemSharedWith = {
   id?: string | undefined;
   userId?: string | undefined;
   accessLevel?: AgentConversationListItemSharedWithAccessLevel | undefined;
+  /**
+   * When the person was given access.
+   */
+  addedAt?: Date | undefined;
 };
 
 export type AgentConversationListItemConversationError = {
@@ -85,6 +93,21 @@ export type AgentConversationListItemAccessLevel = OpenEnum<
 >;
 
 /**
+ * The caller's role in the conversation, read from its owner and shares.
+ */
+export const AgentConversationListItemRole = {
+  Owner: "owner",
+  Collaborator: "collaborator",
+  Viewer: "viewer",
+} as const;
+/**
+ * The caller's role in the conversation, read from its owner and shares.
+ */
+export type AgentConversationListItemRole = OpenEnum<
+  typeof AgentConversationListItemRole
+>;
+
+/**
  * Only meaningful when `projectId` is set. `project` exposes the
  *
  * @remarks
@@ -113,6 +136,14 @@ export type AgentConversationListItemProjectVisibility = OpenEnum<
  * secondary query explicitly deselects that field before serialization.
  */
 export type AgentConversationListItem = {
+  /**
+   * ADR-UI-01 D2: the conversation's run state for the caller (working, needs you, finished unseen); absent while the agent harness is off or the state could not be read
+   */
+  harnessState?: AgentHarnessConversationRunState | undefined;
+  /**
+   * The conversation's change counter.
+   */
+  rev?: number | undefined;
   id?: string | undefined;
   /**
    * Agent identifier from the route path
@@ -167,6 +198,10 @@ export type AgentConversationListItem = {
    */
   accessLevel?: AgentConversationListItemAccessLevel | undefined;
   /**
+   * The caller's role in the conversation, read from its owner and shares.
+   */
+  role?: AgentConversationListItemRole | undefined;
+  /**
    * Present on conversations the caller received via share. Identifies the
    *
    * @remarks
@@ -211,6 +246,7 @@ export const AgentConversationListItemSharedWith$inboundSchema: z.ZodMiniType<
     accessLevel: types.optional(
       AgentConversationListItemSharedWithAccessLevel$inboundSchema,
     ),
+    addedAt: types.optional(types.date()),
   }),
   z.transform((v) => {
     return remap$(v, {
@@ -278,6 +314,12 @@ export const AgentConversationListItemAccessLevel$inboundSchema: z.ZodMiniType<
 > = openEnums.inboundSchema(AgentConversationListItemAccessLevel);
 
 /** @internal */
+export const AgentConversationListItemRole$inboundSchema: z.ZodMiniType<
+  AgentConversationListItemRole,
+  unknown
+> = openEnums.inboundSchema(AgentConversationListItemRole);
+
+/** @internal */
 export const AgentConversationListItemProjectVisibility$inboundSchema:
   z.ZodMiniType<AgentConversationListItemProjectVisibility, unknown> = openEnums
     .inboundSchema(AgentConversationListItemProjectVisibility);
@@ -288,6 +330,10 @@ export const AgentConversationListItem$inboundSchema: z.ZodMiniType<
   unknown
 > = z.pipe(
   z.object({
+    harnessState: types.optional(
+      AgentHarnessConversationRunState$inboundSchema,
+    ),
+    rev: types.optional(types.number()),
     _id: types.optional(types.string()),
     agentKey: types.optional(types.string()),
     userId: types.optional(types.string()),
@@ -307,9 +353,11 @@ export const AgentConversationListItem$inboundSchema: z.ZodMiniType<
     archivedAt: types.optional(types.date()),
     isDeleted: types.optional(types.boolean()),
     deletedBy: z.optional(z.nullable(types.string())),
-    conversationErrors: types.optional(z.array(z.lazy(() =>
-      AgentConversationListItemConversationError$inboundSchema
-    ))),
+    conversationErrors: types.optional(
+      z.array(z.lazy(() =>
+        AgentConversationListItemConversationError$inboundSchema
+      )),
+    ),
     conversationSource: types.optional(
       AgentConversationListItemConversationSource$inboundSchema,
     ),
@@ -320,6 +368,7 @@ export const AgentConversationListItem$inboundSchema: z.ZodMiniType<
     accessLevel: types.optional(
       AgentConversationListItemAccessLevel$inboundSchema,
     ),
+    role: types.optional(AgentConversationListItemRole$inboundSchema),
     sharedBy: types.optional(ConversationSharedBy$inboundSchema),
     projectId: z.optional(z.nullable(types.string())),
     projectVisibility: z.optional(

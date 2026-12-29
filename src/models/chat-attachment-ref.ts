@@ -57,6 +57,50 @@ export type ChatAttachmentRef = {
    */
   virtualRecordId?: string | undefined;
   /**
+   * Set by the server when the upload was erased with another conversation
+   *
+   * @remarks
+   * that carried it; the attachment can no longer be opened. Never sent by clients.
+   */
+  removed?: boolean | undefined;
+  /**
+   * How the attachment was produced: a file upload, or text pasted into the
+   *
+   * @remarks
+   * composer and sent as a file. Stored on the saved message as sent.
+   */
+  source?: ChatAttachmentRefSource | undefined;
+};
+
+/**
+ * Reference to an attachment produced by `POST /conversations/attachments/upload`
+ *
+ * @remarks
+ * (or the equivalent agent route). Include in create/stream/message bodies
+ * so the turn is sent with uploaded files.
+ */
+export type ChatAttachmentRefInput = {
+  /**
+   * Attachment record id returned from the upload endpoint.
+   */
+  recordId: string;
+  /**
+   * Original display name of the file when known.
+   */
+  recordName?: string | undefined;
+  /**
+   * MIME type of the uploaded file.
+   */
+  mimeType?: string | undefined;
+  /**
+   * File extension (e.g. `pdf`).
+   */
+  extension?: string | undefined;
+  /**
+   * Optional synthetic record id used by the graph layer.
+   */
+  virtualRecordId?: string | undefined;
+  /**
    * How the attachment was produced: a file upload, or text pasted into the
    *
    * @remarks
@@ -86,10 +130,22 @@ export const ChatAttachmentRef$inboundSchema: z.ZodMiniType<
   mimeType: types.optional(types.string()),
   extension: types.optional(types.string()),
   virtualRecordId: types.optional(types.string()),
+  removed: types.optional(types.boolean()),
   source: types.optional(ChatAttachmentRefSource$inboundSchema),
 });
+
+export function chatAttachmentRefFromJSON(
+  jsonString: string,
+): SafeParseResult<ChatAttachmentRef, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => ChatAttachmentRef$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'ChatAttachmentRef' from JSON`,
+  );
+}
+
 /** @internal */
-export type ChatAttachmentRef$Outbound = {
+export type ChatAttachmentRefInput$Outbound = {
   recordId: string;
   recordName?: string | undefined;
   mimeType?: string | undefined;
@@ -99,9 +155,9 @@ export type ChatAttachmentRef$Outbound = {
 };
 
 /** @internal */
-export const ChatAttachmentRef$outboundSchema: z.ZodMiniType<
-  ChatAttachmentRef$Outbound,
-  ChatAttachmentRef
+export const ChatAttachmentRefInput$outboundSchema: z.ZodMiniType<
+  ChatAttachmentRefInput$Outbound,
+  ChatAttachmentRefInput
 > = z.object({
   recordId: z.string(),
   recordName: z.optional(z.string()),
@@ -111,19 +167,10 @@ export const ChatAttachmentRef$outboundSchema: z.ZodMiniType<
   source: z.optional(ChatAttachmentRefSource$outboundSchema),
 });
 
-export function chatAttachmentRefToJSON(
-  chatAttachmentRef: ChatAttachmentRef,
+export function chatAttachmentRefInputToJSON(
+  chatAttachmentRefInput: ChatAttachmentRefInput,
 ): string {
   return JSON.stringify(
-    ChatAttachmentRef$outboundSchema.parse(chatAttachmentRef),
-  );
-}
-export function chatAttachmentRefFromJSON(
-  jsonString: string,
-): SafeParseResult<ChatAttachmentRef, SDKValidationError> {
-  return safeParse(
-    jsonString,
-    (x) => ChatAttachmentRef$inboundSchema.parse(JSON.parse(x)),
-    `Failed to parse 'ChatAttachmentRef' from JSON`,
+    ChatAttachmentRefInput$outboundSchema.parse(chatAttachmentRefInput),
   );
 }

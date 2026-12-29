@@ -31,7 +31,7 @@ export type HandleOAuthCallbackRequest = {
 };
 
 /**
- * Result of exchanging the code. `success` is false when the provider refused it.
+ * The code was exchanged and the connector is signed in (`success` is true).
  */
 export type HandleOAuthCallbackResponse = {
   /**
@@ -42,19 +42,6 @@ export type HandleOAuthCallbackResponse = {
    * Where the web app would send the user next
    */
   redirectUrl?: string | undefined;
-  /**
-   * Only when `success` is `false`. The provider's own code when
-   *
-   * @remarks
-   * it was passed in `error`, otherwise one of `invalid_state`,
-   * `instance_not_found`, `config_not_found`,
-   * `oauth_config_fetch_error`, `invalid_token` or `server_error`.
-   */
-  error?: string | undefined;
-  /**
-   * Only when `error` is `server_error`. A readable reason for the failed token exchange.
-   */
-  errorMessage?: string | undefined;
 };
 
 /** @internal */
@@ -91,8 +78,6 @@ export const HandleOAuthCallbackResponse$inboundSchema: z.ZodMiniType<
 > = z.object({
   success: types.boolean(),
   redirectUrl: types.optional(types.string()),
-  error: types.optional(types.string()),
-  errorMessage: types.optional(types.string()),
 });
 
 export function handleOAuthCallbackResponseFromJSON(

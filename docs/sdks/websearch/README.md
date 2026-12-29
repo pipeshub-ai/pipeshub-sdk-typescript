@@ -17,14 +17,16 @@ OAuth tokens must include the `config:read` scope. Admin role is not required.
 
 **API keys:** for anyone who isn't an org admin, each provider's `configuration.apiKey`
 comes back as the placeholder `****************`, and so does `configuration.baseUrl`
-(admins always get the stored address). Admins get the stored key, unless the
-server hides secrets from everyone (`HIDE_SECRET_CONFIG=true`). When updating a provider,
+(admins always get the stored address). Admins get the stored key masked too,
+unless the server sets `HIDE_SECRET_CONFIG=false` or they reveal it. When updating a provider,
 sending the placeholder back keeps the stored key.
 
-The built-in `duckduckgo` entry (never stored, empty `configuration`) is always listed
-first; it is the default when no stored provider is. With nothing stored, `message` is
-`No web search providers found` and the settings are the defaults. Of the query
-string only `reveal` is read.
+Only stored providers are listed. `configured` is true when a stored provider that can
+search is marked default; until then web search is off for chat and for agents that
+have no provider of their own, and the UI asks an admin to set it up. DuckDuckGo is
+listed only after an admin chose it. With nothing stored, `message` is
+`No web search providers found`, `providers` is empty and the settings are the
+defaults. Of the query string only `reveal` is read.
 
 
 ### Example Usage
@@ -95,5 +97,5 @@ run();
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
 | errors.ErrorResponse        | 400, 401, 403               | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 500, 503                    | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |

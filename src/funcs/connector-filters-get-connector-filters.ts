@@ -31,28 +31,34 @@ import { Result } from "../types/fp.js";
  * Get filter options
  *
  * @remarks
- * Get available filter options for a connector.<br><br>
- * <b>Overview:</b><br>
+ * Get available filter options for a connector.
+ *
+ * **Overview:**
+ *
  * Returns filter fields that can be used to limit what data is synced.
  * For example, a Google Drive connector might offer filters for
- * specific folders or file types.<br><br>
- * <b>Dynamic Filters:</b><br>
- * Some filter fields have <code>dynamic: true</code> (i.e.
- * <code>optionSourceType: dynamic</code>), meaning their options are
+ * specific folders or file types.
+ *
+ * **Dynamic Filters:**
+ *
+ * Some filter fields have `dynamic: true` (i.e.
+ * `optionSourceType: dynamic`), meaning their options are
  * loaded separately via the filter options endpoint.
  * For such fields, call
- * <code>GET /connectors/{connectorId}/filters/{filterKey}/options</code>.
+ * `GET /connectors/{connectorId}/filters/{filterKey}/options`.
  * When scoping options to a specific parent (e.g. GitLab projects within
  * a selected group), pass the parent paths via the
- * <code>contextGroupPath</code> query parameter on that endpoint.<br><br>
- * <b>Which connectors answer:</b><br>
- * An <code>OAUTH</code> connector answers once it has completed sign-in. A connector with
- * any other auth type (<code>API_TOKEN</code>, <code>BEARER_TOKEN</code>,
- * <code>OAUTH_ADMIN_CONSENT</code>, <code>BASIC_AUTH</code>, <code>ACCESS_KEY</code>,
- * <code>ACCOUNT_KEY</code>, <code>CONNECTION_STRING</code>, <code>ENTRA_ID</code>, <code>CUSTOM</code>) answers once its settings,
- * including the auth section, are saved. A <code>NONE</code> connector (for example RSS)
+ * `contextGroupPath` query parameter on that endpoint.
+ *
+ * **Which connectors answer:**
+ *
+ * An `OAUTH` connector answers once it has completed sign-in. A connector with
+ * any other auth type (`API_TOKEN`, `BEARER_TOKEN`,
+ * `OAUTH_ADMIN_CONSENT`, `BASIC_AUTH`, `ACCESS_KEY`,
+ * `KEY_PAIR`, `IAM_ROLE`, `ACCOUNT_KEY`, `CONNECTION_STRING`, `ENTRA_ID`, `CUSTOM`) answers once its settings,
+ * including the auth section, are saved. A `NONE` connector (for example RSS)
  * needs saved settings but no auth section. Otherwise the request is refused with
- * <code>400</code>.
+ * `400`.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -189,7 +195,7 @@ async function $do(
   >(
     M.json(200, operations.GetConnectorFiltersResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

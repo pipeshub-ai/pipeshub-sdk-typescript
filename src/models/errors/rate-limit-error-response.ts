@@ -7,14 +7,14 @@ import * as models from "../index.js";
 import { PipeshubError } from "./pipeshub-error.js";
 
 /**
- * Rate-limit error payload (shape differs from standard error responses).
+ * The body every limiter in `rate-limit.middleware.ts` sends (the app-wide one and a route's own). It is not the `ErrorResponse` envelope: it carries `retryAfter` and no `requestId`.
  */
 export type RateLimitErrorResponseData = {
   error: models.RateLimitErrorResponseError;
 };
 
 /**
- * Rate-limit error payload (shape differs from standard error responses).
+ * The body every limiter in `rate-limit.middleware.ts` sends (the app-wide one and a route's own). It is not the `ErrorResponse` envelope: it carries `retryAfter` and no `requestId`.
  */
 export class RateLimitErrorResponse extends PipeshubError {
   error: models.RateLimitErrorResponseError;

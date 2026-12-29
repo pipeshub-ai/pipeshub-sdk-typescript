@@ -47,6 +47,10 @@ import { Result } from "../types/fp.js";
  * counts the searches the listing itself holds: the caller's own and those
  * shared with them in their organization.
  *
+ * For a token limited to some knowledge, `query` is a short notice in
+ * place of the search text, unless the search found something and the
+ * token can reach all of it. `GET /search/{searchId}` does the same.
+ *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
 export function semanticSearchSearchHistory(

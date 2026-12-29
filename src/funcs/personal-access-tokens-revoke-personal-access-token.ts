@@ -39,6 +39,8 @@ import { Result } from "../types/fp.js";
  * token's next verification attempt fails, including one already in
  * flight.
  *
+ * Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
+ *
  * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
 export function personalAccessTokensRevokePersonalAccessToken(
@@ -49,8 +51,7 @@ export function personalAccessTokensRevokePersonalAccessToken(
   Result<
     models.RevokePatResponse,
     | errors.ErrorResponse
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -77,8 +78,7 @@ async function $do(
     Result<
       models.RevokePatResponse,
       | errors.ErrorResponse
-      | errors.ApplicationJsonErrorResponse
-      | errors.OAuthClientManagementRateLimitError
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -171,8 +171,7 @@ async function $do(
   const [result] = await M.match<
     models.RevokePatResponse,
     | errors.ErrorResponse
-    | errors.ApplicationJsonErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -183,9 +182,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.RevokePatResponse$inboundSchema),
-    M.jsonErr([400, 403], errors.ErrorResponse$inboundSchema),
-    M.jsonErr([401, 404], errors.ApplicationJsonErrorResponse$inboundSchema),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

@@ -39,6 +39,10 @@ export type ListOAuthAppsRequest = {
    * Search by app name or description (case-insensitive)
    */
   search?: string | undefined;
+  /**
+   * Only apps created by this user (24-character hex id). A member gets an empty page for anyone but themselves.
+   */
+  createdBy?: string | undefined;
 };
 
 /** @internal */
@@ -52,6 +56,7 @@ export type ListOAuthAppsRequest$Outbound = {
   limit: number;
   status?: string | undefined;
   search?: string | undefined;
+  createdBy?: string | undefined;
 };
 
 /** @internal */
@@ -63,6 +68,7 @@ export const ListOAuthAppsRequest$outboundSchema: z.ZodMiniType<
   limit: z._default(z.int(), 20),
   status: z.optional(ListOAuthAppsStatus$outboundSchema),
   search: z.optional(z.string()),
+  createdBy: z.optional(z.string()),
 });
 
 export function listOAuthAppsRequestToJSON(

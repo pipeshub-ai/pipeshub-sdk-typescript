@@ -14,7 +14,6 @@ const value: models.AgentConversationDetailMessageReferenceDatum = {};
 ```typescript
 const value: models.RedactedSource = {
   redacted: true,
-  reason: "no_access",
 };
 ```
 

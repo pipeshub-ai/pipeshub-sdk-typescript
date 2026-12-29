@@ -74,9 +74,9 @@ import { Result } from "../types/fp.js";
  *
  * **Request checking**
  *
- * This route has no request validator of its own; the path values and the query
- * are checked by the connector service. Query parameters not listed here are
- * ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
+ * The path values and the query are checked by the connector service. `kbIds`
+ * is refused with `400`: send collection ids in `connectorIds`. Other query
+ * parameters not listed here are ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
  * (or `page` below 1 or `limit` outside 1-200) is answered `422`; other refusals,
  * `page` above 50 and an unusable `cursor` included, are `400`.
  *
@@ -164,6 +164,7 @@ async function $do(
   )(pathParams);
 
   const query = encodeFormQuery({
+    "authorIds": payload.authorIds,
     "connectorIds": payload.connectorIds,
     "createdAt": payload.createdAt,
     "cursor": payload.cursor,
@@ -171,6 +172,7 @@ async function $do(
     "include": payload.include,
     "indexingStatus": payload.indexingStatus,
     "limit": payload.limit,
+    "modifierIds": payload.modifierIds,
     "nodeTypes": payload.nodeTypes,
     "onlyContainers": payload.onlyContainers,
     "origins": payload.origins,

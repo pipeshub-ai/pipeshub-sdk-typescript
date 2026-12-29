@@ -4,27 +4,119 @@
 
 import * as z from "zod/v4-mini";
 import { safeParse } from "../lib/schemas.js";
-import { ClosedEnum } from "../types/enums.js";
+import * as openEnums from "../types/enums.js";
+import { OpenEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
 
+/**
+ * `partial_success`: the edit was saved but publishing it failed; it stays a draft
+ */
 export const AgentUpdateResponseStatus = {
   Success: "success",
+  PartialSuccess: "partial_success",
 } as const;
-export type AgentUpdateResponseStatus = ClosedEnum<
+/**
+ * `partial_success`: the edit was saved but publishing it failed; it stays a draft
+ */
+export type AgentUpdateResponseStatus = OpenEnum<
   typeof AgentUpdateResponseStatus
 >;
 
+/**
+ * `migration`: version 1 of an agent made before versions (GA-01)
+ */
+export const AgentUpdateResponseSource = {
+  Publish: "publish",
+  Rollback: "rollback",
+  Migration: "migration",
+} as const;
+/**
+ * `migration`: version 1 of an agent made before versions (GA-01)
+ */
+export type AgentUpdateResponseSource = OpenEnum<
+  typeof AgentUpdateResponseSource
+>;
+
+/**
+ * The version this save published; null for a draft save or a failed publish
+ */
+export type Version = {
+  agentKey: string;
+  version: number;
+  /**
+   * Digest of the definition it froze
+   */
+  digest: string;
+  /**
+   * `migration`: version 1 of an agent made before versions (GA-01)
+   */
+  source: AgentUpdateResponseSource;
+  /**
+   * The user who published it; null for the migration
+   */
+  publishedBy: string | null;
+  /**
+   * Epoch milliseconds
+   */
+  publishedAtTimestamp: number;
+  /**
+   * The older version a rollback published again
+   */
+  rolledBackFrom: number | null;
+  note: string | null;
+};
+
 export type AgentUpdateResponse = {
+  /**
+   * `partial_success`: the edit was saved but publishing it failed; it stays a draft
+   */
   status: AgentUpdateResponseStatus;
   message: string;
+  /**
+   * The version this save published; null for a draft save or a failed publish
+   */
+  version?: Version | null | undefined;
+  /**
+   * Present when an org admin changed a service account agent's tools: whether that save also confirmed them. `false`: the tools were saved but not confirmed. Any earlier confirmation stays, so the tools that list people and that it covers still run; those it does not cover stay held until an admin confirms the agent (`POST /toolsets/agents/{agentKey}/tool-confirmation`).
+   */
+  toolsConfirmed?: boolean | undefined;
 };
 
 /** @internal */
-export const AgentUpdateResponseStatus$inboundSchema: z.ZodMiniEnum<
-  typeof AgentUpdateResponseStatus
-> = z.enum(AgentUpdateResponseStatus);
+export const AgentUpdateResponseStatus$inboundSchema: z.ZodMiniType<
+  AgentUpdateResponseStatus,
+  unknown
+> = openEnums.inboundSchema(AgentUpdateResponseStatus);
+
+/** @internal */
+export const AgentUpdateResponseSource$inboundSchema: z.ZodMiniType<
+  AgentUpdateResponseSource,
+  unknown
+> = openEnums.inboundSchema(AgentUpdateResponseSource);
+
+/** @internal */
+export const Version$inboundSchema: z.ZodMiniType<Version, unknown> = z.object({
+  agentKey: types.string(),
+  version: types.number(),
+  digest: types.string(),
+  source: AgentUpdateResponseSource$inboundSchema,
+  publishedBy: types.nullable(types.string()),
+  publishedAtTimestamp: types.number(),
+  rolledBackFrom: types.nullable(types.number()),
+  note: types.nullable(types.string()),
+});
+
+export function versionFromJSON(
+  jsonString: string,
+): SafeParseResult<Version, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => Version$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'Version' from JSON`,
+  );
+}
 
 /** @internal */
 export const AgentUpdateResponse$inboundSchema: z.ZodMiniType<
@@ -33,6 +125,8 @@ export const AgentUpdateResponse$inboundSchema: z.ZodMiniType<
 > = z.object({
   status: AgentUpdateResponseStatus$inboundSchema,
   message: types.string(),
+  version: z.optional(z.nullable(z.lazy(() => Version$inboundSchema))),
+  toolsConfirmed: types.optional(types.boolean()),
 });
 
 export function agentUpdateResponseFromJSON(

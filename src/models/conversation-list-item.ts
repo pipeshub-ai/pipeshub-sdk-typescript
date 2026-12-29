@@ -10,6 +10,10 @@ import { OpenEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
 import {
+  AgentHarnessConversationRunState,
+  AgentHarnessConversationRunState$inboundSchema,
+} from "./agent-harness-conversation-run-state.js";
+import {
   ConversationSharedBy,
   ConversationSharedBy$inboundSchema,
 } from "./conversation-shared-by.js";
@@ -93,6 +97,15 @@ export type ConversationListItemAccessLevel = OpenEnum<
   typeof ConversationListItemAccessLevel
 >;
 
+export const ConversationListItemRole = {
+  Owner: "owner",
+  Collaborator: "collaborator",
+  Viewer: "viewer",
+} as const;
+export type ConversationListItemRole = OpenEnum<
+  typeof ConversationListItemRole
+>;
+
 /**
  * Only meaningful when `projectId` is set. `private` (default)
  *
@@ -125,6 +138,10 @@ export type ConversationListItemProjectVisibility = OpenEnum<
  * Fetch a single conversation to retrieve its messages.
  */
 export type ConversationListItem = {
+  /**
+   * ADR-UI-01 D2: the conversation's run state for the caller (working, needs you, finished unseen); absent while the agent harness is off or the state could not be read
+   */
+  harnessState?: AgentHarnessConversationRunState | undefined;
   /**
    * Only on agent conversations (returned by `GET /conversations?source=shared`). Open
    *
@@ -161,6 +178,7 @@ export type ConversationListItem = {
   updatedAt?: Date | undefined;
   isOwner?: boolean | undefined;
   accessLevel?: ConversationListItemAccessLevel | undefined;
+  role?: ConversationListItemRole | undefined;
   /**
    * `true` when the owner pinned this conversation. Absent on
    *
@@ -170,6 +188,22 @@ export type ConversationListItem = {
    * owner: lists with `source=shared` omit it.
    */
   isPinned?: boolean | undefined;
+  /**
+   * `true` on a temporary chat. Absent or `false` on a normal
+   *
+   * @remarks
+   * conversation. Temporary chats do not appear in list, search,
+   * archive or project endpoints.
+   */
+  isTemporary?: boolean | undefined;
+  /**
+   * Expiry threshold for a temporary chat. After this time a sweeper
+   *
+   * @remarks
+   * attempts hard-deletion (and may retry on a later pass if cleanup
+   * fails). Absent on a normal conversation.
+   */
+  expiresAt?: Date | undefined;
   /**
    * The project this conversation is linked to, if any. Set via
    *
@@ -306,6 +340,12 @@ export const ConversationListItemAccessLevel$inboundSchema: z.ZodMiniType<
 > = openEnums.inboundSchema(ConversationListItemAccessLevel);
 
 /** @internal */
+export const ConversationListItemRole$inboundSchema: z.ZodMiniType<
+  ConversationListItemRole,
+  unknown
+> = openEnums.inboundSchema(ConversationListItemRole);
+
+/** @internal */
 export const ConversationListItemProjectVisibility$inboundSchema: z.ZodMiniType<
   ConversationListItemProjectVisibility,
   unknown
@@ -317,6 +357,9 @@ export const ConversationListItem$inboundSchema: z.ZodMiniType<
   unknown
 > = z.pipe(
   z.object({
+    harnessState: types.optional(
+      AgentHarnessConversationRunState$inboundSchema,
+    ),
     agentKey: types.optional(types.string()),
     _id: types.optional(types.string()),
     userId: types.optional(types.string()),
@@ -348,7 +391,10 @@ export const ConversationListItem$inboundSchema: z.ZodMiniType<
     updatedAt: types.optional(types.date()),
     isOwner: types.optional(types.boolean()),
     accessLevel: types.optional(ConversationListItemAccessLevel$inboundSchema),
+    role: types.optional(ConversationListItemRole$inboundSchema),
     isPinned: types.optional(types.boolean()),
+    isTemporary: types.optional(types.boolean()),
+    expiresAt: types.optional(types.date()),
     projectId: z.optional(z.nullable(types.string())),
     projectVisibility: z.optional(
       z.nullable(ConversationListItemProjectVisibility$inboundSchema),

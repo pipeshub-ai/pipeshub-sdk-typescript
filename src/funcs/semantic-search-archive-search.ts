@@ -33,11 +33,11 @@ import { Result } from "../types/fp.js";
  * @remarks
  * Archive a specific search result. Archived searches are hidden
  * from the search history and from `GET /search/{searchId}`, and
- * cannot be shared, unshared or deleted until they are unarchived.
+ * cannot be shared or unshared until they are unarchived. They can
+ * still be deleted.
  *
- * The caller must own the search or have it shared with them: a user
- * the search was shared with, even with `read` access only, can
- * archive the owner's search for everyone.
+ * Only the owner can archive it; a user the search was shared with
+ * gets `404`.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -180,7 +180,7 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, operations.ArchiveSearchResponse$inboundSchema),
-    M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
+    M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

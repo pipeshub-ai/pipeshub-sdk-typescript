@@ -40,6 +40,16 @@ import { Result } from "../types/fp.js";
  * - User revokes app access from account settings
  * - Security incident response
  *
+ * An agent identity assertion, or an access token issued by the agent grants, needs no
+ * `client_id`: revoking it also revokes the agent registration behind it, so the agent can
+ * no longer get new access tokens.
+ *
+ * **Client Authentication:** `Authorization: Basic base64(client_id:client_secret)`
+ * (client_secret_basic), or `client_id` and `client_secret` in the body (client_secret_post).
+ * Credentials in both the header and the body must match, or the request is refused
+ * with `400 invalid_request`. An agent credential is revoked before any client
+ * authentication, so this check does not apply to it.
+ *
  * **Note:** Returns 200 OK even if token was already revoked or invalid
  * (per RFC 7009, to prevent token enumeration).
  */
@@ -50,9 +60,9 @@ export function oAuthProviderOauthRevoke(
 ): APIPromise<
   Result<
     void,
-    | errors.ErrorResponse
+    | errors.OauthRevokeBadRequest
     | errors.OAuthErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.ErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -78,9 +88,9 @@ async function $do(
   [
     Result<
       void,
-      | errors.ErrorResponse
+      | errors.OauthRevokeBadRequest
       | errors.OAuthErrorResponse
-      | errors.OAuthClientManagementRateLimitError
+      | errors.ErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -158,9 +168,9 @@ async function $do(
 
   const [result] = await M.match<
     void,
-    | errors.ErrorResponse
+    | errors.OauthRevokeBadRequest
     | errors.OAuthErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.ErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -171,10 +181,10 @@ async function $do(
     | SDKValidationError
   >(
     M.nil(200, z.void()),
-    M.jsonErr(400, errors.ErrorResponse$inboundSchema),
-    M.jsonErr(401, errors.OAuthErrorResponse$inboundSchema),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr(400, errors.OauthRevokeBadRequest$inboundSchema),
+    M.jsonErr([401, 429], errors.OAuthErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr(503, errors.OAuthErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

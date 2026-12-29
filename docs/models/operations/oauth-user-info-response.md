@@ -13,6 +13,7 @@ let value: OauthUserInfoResponse = {
     ],
   },
   result: {
+    sub: "<value>",
     userId: "<id>",
   },
 };

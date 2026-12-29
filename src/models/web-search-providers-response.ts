@@ -31,6 +31,14 @@ export type WebSearchProvidersResponse = {
   status: WebSearchProvidersResponseStatus;
   providers: Array<WebSearchProviderItem>;
   /**
+   * Whether web search is enabled and a provider that can search is the default, so web search can run
+   */
+  configured: boolean;
+  /**
+   * False when an admin switched web search off; the providers stay stored
+   */
+  enabled?: boolean | undefined;
+  /**
    * Normalized web search global settings returned by getWebSearchProviders
    */
   settings: WebSearchSettings;
@@ -52,6 +60,8 @@ export const WebSearchProvidersResponse$inboundSchema: z.ZodMiniType<
 > = z.object({
   status: WebSearchProvidersResponseStatus$inboundSchema,
   providers: z.array(WebSearchProviderItem$inboundSchema),
+  configured: types.boolean(),
+  enabled: types.optional(types.boolean()),
   settings: WebSearchSettings$inboundSchema,
   message: types.string(),
 });

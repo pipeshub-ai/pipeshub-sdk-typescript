@@ -41,6 +41,12 @@ import { Result } from "../types/fp.js";
  * (`isShared` and your user appears in `sharedWith`), without the owner-only branch.
  * Defaults to `owned` when omitted. Each call returns one list; call twice if you need both.
  *
+ * With `source=shared` and neither `search` nor `projectId`, chats in a project you can open are
+ * left out, including one shared with you by name (`conversationId` alone does not bring it back):
+ * `GET /projects/{projectId}/conversations` lists those. A chat shared with you by name in a
+ * project you cannot open is listed here. With `search` or `projectId`, or while Projects is
+ * turned off, nothing is left out and the list also includes chats shared to a project you can open.
+ *
  * **Filtering:**
  *
  * - Only non-archived conversations are returned by default

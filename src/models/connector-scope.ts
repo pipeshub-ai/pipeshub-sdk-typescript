@@ -7,26 +7,24 @@ import * as openEnums from "../types/enums.js";
 import { OpenEnum } from "../types/enums.js";
 
 /**
- * Scope determines visibility and access control for connectors:<br>
+ * Scope determines visibility and access control for connectors:
  *
  * @remarks
- * <ul>
- * <li><code>team</code> - Available to all users in the organization (admin-only creation)</li>
- * <li><code>personal</code> - Private to the creating user only</li>
- * </ul>
+ *
+ * - `team` - Available to all users in the organization (admin-only creation)
+ * - `personal` - Private to the creating user only
  */
 export const ConnectorScope = {
   Team: "team",
   Personal: "personal",
 } as const;
 /**
- * Scope determines visibility and access control for connectors:<br>
+ * Scope determines visibility and access control for connectors:
  *
  * @remarks
- * <ul>
- * <li><code>team</code> - Available to all users in the organization (admin-only creation)</li>
- * <li><code>personal</code> - Private to the creating user only</li>
- * </ul>
+ *
+ * - `team` - Available to all users in the organization (admin-only creation)
+ * - `personal` - Private to the creating user only
  */
 export type ConnectorScope = OpenEnum<typeof ConnectorScope>;
 

@@ -10,6 +10,10 @@
  * Supports authorization_code (with PKCE) and client_credentials flows.
  * OAuth tokens are Bearer JWTs — use the same Authorization header as regular tokens.
  * For **client_credentials**, machine JWTs may use `userId === client_id`; the Node gateway resolves the application's token identity — the service account it is pointed at, or its creator for an application registered before that was required — see **OAuth Provider** tag.
+ *
+ * A `401` refuses the token: get a new one. A `5xx` while PipesHub checks
+ * the token (`500`, `503` with `Retry-After` when the store sends it,
+ * `504`) is not a refusal: keep the token and retry.
  */
 export type OAuth2Scope =
   /**
@@ -169,13 +173,17 @@ export type OAuth2Scope =
    */
   | "code:read"
   /**
+   * Push local repositories to be indexed into the code graph
+   */
+  | "code:write"
+  /**
    * Read system configuration
    */
   | "config:read"
   /**
-   * Update system configuration
+   * Read the organization's raw stored data in the data explorer
    */
-  | "config:write"
+  | "data_explorer:read"
   /**
    * Read crawling jobs
    */
@@ -192,6 +200,22 @@ export type OAuth2Scope =
    * Create and manage custom agent skills
    */
   | "skill:write"
+  /**
+   * Read saved and published prompts
+   */
+  | "prompt:read"
+  /**
+   * Create and manage saved prompts
+   */
+  | "prompt:write"
+  /**
+   * Read your notifications
+   */
+  | "notification:read"
+  /**
+   * Mark your notifications as read, archive and remove them
+   */
+  | "notification:write"
   /**
    * Read MCP servers and their tools
    */

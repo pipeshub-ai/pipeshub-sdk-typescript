@@ -3,9 +3,19 @@
  */
 
 import * as z from "zod/v4-mini";
+import { remap as remap$ } from "../../lib/primitives.js";
 import * as models from "../index.js";
 
 export type AddMessageStreamRequest = {
+  /**
+   * Names this turn so a client can send it again without a second run:
+   *
+   * @remarks
+   * a turn the durable agent harness admitted under the same key streams
+   * that run again. Without it, the body's `runId` names the turn.
+   * 1-128 characters of `A-Z a-z 0-9 . _ : -`; anything else is a `400`.
+   */
+  idempotencyKey?: string | undefined;
   /**
    * Identifier of the conversation to append the message to. The
    *
@@ -21,6 +31,7 @@ export type AddMessageStreamRequest = {
 
 /** @internal */
 export type AddMessageStreamRequest$Outbound = {
+  "Idempotency-Key"?: string | undefined;
   conversationId: string;
   body: models.ConversationMessageStreamRequest$Outbound;
 };
@@ -29,10 +40,18 @@ export type AddMessageStreamRequest$Outbound = {
 export const AddMessageStreamRequest$outboundSchema: z.ZodMiniType<
   AddMessageStreamRequest$Outbound,
   AddMessageStreamRequest
-> = z.object({
-  conversationId: z.string(),
-  body: models.ConversationMessageStreamRequest$outboundSchema,
-});
+> = z.pipe(
+  z.object({
+    idempotencyKey: z.optional(z.string()),
+    conversationId: z.string(),
+    body: models.ConversationMessageStreamRequest$outboundSchema,
+  }),
+  z.transform((v) => {
+    return remap$(v, {
+      idempotencyKey: "Idempotency-Key",
+    });
+  }),
+);
 
 export function addMessageStreamRequestToJSON(
   addMessageStreamRequest: AddMessageStreamRequest,

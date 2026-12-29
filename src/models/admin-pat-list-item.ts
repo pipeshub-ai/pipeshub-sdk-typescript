@@ -57,7 +57,10 @@ export type AdminPatListItem = {
    * token's by its owner. Search, chat, agent chat and every record read by
    * id stay inside it, and inside the connecting user's own permissions.
    * Omit it for everything the user can see. Sent, it must name at least one id and at
-   * most 50 in all, since it is signed into every token the app gets.
+   * most 50 in all, since it is signed into every token the app gets. A
+   * personal access token's owner can change its limit later with
+   * `PATCH /personal-access-tokens/{tokenId}`; the stored limit, not the
+   * signed one, is then what the token can reach.
    */
   knowledgeLimit?: KnowledgeLimit | undefined;
   /**
@@ -84,6 +87,14 @@ export type AdminPatListItem = {
    * visible here so an admin can audit/clean them up.
    */
   ownerDeleted: boolean;
+  /**
+   * True for a token that stopped authenticating when its owner was
+   *
+   * @remarks
+   * removed from the org. It is listed until it expires or an
+   * admin revokes it here. Every other listed token is `false`.
+   */
+  isRevoked: boolean;
 };
 
 /** @internal */
@@ -102,6 +113,7 @@ export const AdminPatListItem$inboundSchema: z.ZodMiniType<
   ownerEmail: types.optional(types.string()),
   ownerFullName: types.optional(types.string()),
   ownerDeleted: types.boolean(),
+  isRevoked: types.boolean(),
 });
 
 export function adminPatListItemFromJSON(

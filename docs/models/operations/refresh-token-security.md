@@ -5,13 +5,12 @@
 ```typescript
 import { RefreshTokenSecurity } from "@pipeshub-ai/sdk/models/operations";
 
-let value: RefreshTokenSecurity = {
-  scopedToken: "<value>",
-};
+let value: RefreshTokenSecurity = {};
 ```
 
 ## Fields
 
 | Field              | Type               | Required           | Description        |
 | ------------------ | ------------------ | ------------------ | ------------------ |
-| `scopedToken`      | *string*           | :heavy_check_mark: | N/A                |
+| `scopedToken`      | *string*           | :heavy_minus_sign: | N/A                |
+| `sessionCookie`    | *string*           | :heavy_minus_sign: | N/A                |

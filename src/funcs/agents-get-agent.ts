@@ -33,6 +33,8 @@ import { Result } from "../types/fp.js";
  *
  * @remarks
  * Retrieve agent details by its unique key.
+ * A connected app with a knowledge limit is shown a knowledge source outside its limit by its id,
+ * without its name or the titles of its folders and files.
  *
  * **Gateway not-found behavior:**
  * Unknown `agentKey`, lookup after soft-delete, and other AI-backend failures

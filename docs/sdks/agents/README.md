@@ -33,6 +33,8 @@ Custom AI agents with specialized capabilities and tool integrations
 ## listAgents
 
 Retrieve a paginated list of agents available to the authenticated user.
+A connected app with a knowledge limit is shown a knowledge source outside its limit by its id,
+without its name or the titles of its folders and files.
 
 **Overview**
 
@@ -119,12 +121,15 @@ run();
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
 | errors.ErrorResponse        | 400, 401, 403               | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 500, 502, 503, 504          | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
 ## createAgent
 
 Create a new custom AI agent.
+
+A connected app with a knowledge limit can attach only knowledge its limit covers; any other
+source is a 400, as one that does not exist is.
 
 **Overview:**
 Agents are specialized AI assistants configured for specific tasks.
@@ -141,6 +146,9 @@ be limited to certain knowledge bases.
 - Customer support bot with product knowledge
 - Code review assistant with repository access
 - HR assistant with policy documents
+
+**Scope:** `agent:write`. The default scope set of a new personal access token leaves it
+out; ask for it when creating the token.
 
 
 ### Example Usage
@@ -215,12 +223,14 @@ run();
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
 | errors.ErrorResponse        | 400, 401, 403               | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 500, 503                    | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
 ## getAgent
 
 Retrieve agent details by its unique key.
+A connected app with a knowledge limit is shown a knowledge source outside its limit by its id,
+without its name or the titles of its folders and files.
 
 **Gateway not-found behavior:**
 Unknown `agentKey`, lookup after soft-delete, and other AI-backend failures
@@ -322,6 +332,10 @@ and changes nothing.
 
 **Update semantics**
 
+A connected app with a knowledge limit can add only knowledge its limit covers; any other source is a
+400. A source already on the agent that its limit does not cover whole stays as it is, whether
+`knowledge` names it or not.
+
 Only fields present in the request body are updated. `models` may be
 omitted (the agent's existing models are kept), set to an empty array
 (clears the agent's models so it falls back to the organization's
@@ -332,8 +346,31 @@ least one object entry with `isReasoning: true`.
 **Permissions**
 
 The authenticated user must have `can_edit` on the agent (typically the
-owner). Service-account and `shareWithOrg` transitions follow additional
-Python business rules.
+owner). Turning on `shareWithOrg` for an agent that is not shared also
+needs `can_share`. Converting a regular agent into a service-account
+agent (changing `isServiceAccount` from `false` to `true`) is limited
+to the agent's owner or an organization administrator, because a
+service-account agent searches with its creator's access unless it is
+bound to a service account (`serviceAccountUserId`). A conversion
+may turn on `shareWithOrg` in the same request without `can_share`.
+Resending `isServiceAccount: true` for an agent that is already a
+service-account agent needs no extra permission. Changing the
+`knowledge` of a service-account agent that has no
+`serviceAccountUserId` is also limited to its owner or an
+administrator, because it searches with its creator's access. What
+counts is what the agent can search: resending the same sources with
+the same record-group and record limits, in any order or spelling, is
+not a change, while adding or removing a source or changing its
+limits, including narrowing one, is.
+
+On a service-account agent bound to a service account, an editor who
+is neither its owner nor an administrator may keep, narrow or remove a
+team connector without an access limit, but not widen or lift its
+limit. They may add one only with a limit, to items they can open,
+and with access to that connector; adding it whole is the owner's or
+an administrator's call, also when it was on the agent before. An
+added connector they have no access to is answered with 400, like one
+that does not exist.
 
 **Success response**
 
@@ -418,8 +455,8 @@ run();
 
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
-| errors.ErrorResponse        | 400, 401, 403, 404          | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 400, 401, 403, 404, 409     | application/json            |
+| errors.ErrorResponse        | 500, 503                    | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
 ## deleteAgent
@@ -517,7 +554,7 @@ run();
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
 | errors.ErrorResponse        | 400, 401, 403, 404          | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 500, 503                    | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
 ## listAgentArchivedConversationsGrouped
@@ -602,7 +639,8 @@ run();
 
 Paginated list of the caller's archived conversations for the given agent
 key. The `agentKey` is matched against the stored conversations only; the
-agent itself is not looked up.
+agent itself is not looked up. On rows the caller does not own, `sharedWith`
+is left out.
 
 The query is strict: a parameter not listed here is refused with `400`
 (`VALIDATION_ERROR` on `query`, "These fields aren't accepted here").
@@ -686,8 +724,11 @@ run();
 ## uploadAgentConversationChatAttachments
 
 Multipart upload of chat attachment files (the MIME types listed on `files`) for
-agent chat: up to 10 files, 5 MiB each. Proxies to the AI backend. Optional
-`conversationId` associates uploads with an existing agent thread.
+agent chat: up to 10 files, 5 MiB each (25 MiB for a presentation, 50 MiB per upload in all).
+Proxies to the AI backend, and answers its refusals in the `ErrorResponse` envelope. A client
+that disconnects while the upload is still running cancels it, and what it stored is removed; an
+upload that had already finished keeps its attachments, though the client never receives them.
+Optional `conversationId` associates uploads with an existing agent thread.
 
 
 ### Example Usage
@@ -765,12 +806,11 @@ run();
 
 ### Errors
 
-| Error Type                                                            | Status Code                                                           | Content Type                                                          |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| errors.ErrorResponse                                                  | 400, 401, 403                                                         | application/json                                                      |
-| errors.UploadAgentConversationChatAttachmentsUnprocessableEntityError | 422                                                                   | application/json                                                      |
-| errors.ErrorResponse                                                  | 500                                                                   | application/json                                                      |
-| errors.PipeshubDefaultError                                           | 4XX, 5XX                                                              | \*/\*                                                                 |
+| Error Type                   | Status Code                  | Content Type                 |
+| ---------------------------- | ---------------------------- | ---------------------------- |
+| errors.ErrorResponse         | 400, 401, 403, 413, 422, 424 | application/json             |
+| errors.ErrorResponse         | 500, 502, 503                | application/json             |
+| errors.PipeshubDefaultError  | 4XX, 5XX                     | \*/\*                        |
 
 ## deleteAgentConversationChatAttachment
 
@@ -857,19 +897,24 @@ run();
 
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
-| errors.ErrorResponse        | 400, 401, 403               | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 400, 401, 403, 404, 409     | application/json            |
+| errors.ErrorResponse        | 500, 502, 503               | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
 ## streamAgentConversation
 
 Start a new conversation with the specified agent and stream the AI
-response as Server-Sent Events (SSE). The first user message is saved
-and forwarded to the upstream agent backend; subsequent tokens, tool
-calls, and lifecycle events are emitted on the open SSE connection.
+response as Server-Sent Events (SSE). The caller's access to the agent
+is checked first; a refusal is a JSON error before the stream opens
+and saves no conversation or message.
+Then the first user message is saved and forwarded to the upstream
+agent backend; subsequent tokens, tool calls, and lifecycle events are
+emitted on the open SSE connection.
 
 AG-UI is the sole wire protocol. The request must include
-`chatMode: quick`; see `AgentStreamSSEEvent` for the event vocabulary.
+`chatMode`; see `AgentStreamSSEEvent` for the event vocabulary. The
+server decides, in this one request, whether the durable agent harness
+or the agent loop answers (see `Idempotency-Key`).
 
 
 ### Example Usage
@@ -1045,11 +1090,11 @@ run();
 
 ### Errors
 
-| Error Type                  | Status Code                 | Content Type                |
-| --------------------------- | --------------------------- | --------------------------- |
-| errors.ErrorResponse        | 400, 401, 403, 404, 409     | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
-| errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
+| Error Type                   | Status Code                  | Content Type                 |
+| ---------------------------- | ---------------------------- | ---------------------------- |
+| errors.ErrorResponse         | 400, 401, 403, 404, 409, 424 | application/json             |
+| errors.ErrorResponse         | 500, 503                     | application/json             |
+| errors.PipeshubDefaultError  | 4XX, 5XX                     | \*/\*                        |
 
 ## streamAgentConversationMessage
 
@@ -1057,8 +1102,9 @@ Append a user message to an existing agent conversation and stream the
 assistant reply over SSE.
 
 AG-UI is the sole wire protocol. The request must include
-`chatMode: quick`; see `AgentMessageStreamSSEEvent` for the event
-vocabulary.
+`chatMode`; see `AgentMessageStreamSSEEvent` for the event
+vocabulary. The server decides, in this one request, whether the
+durable agent harness or the agent loop answers.
 
 
 ### Example Usage
@@ -1222,11 +1268,11 @@ run();
 
 ### Errors
 
-| Error Type                  | Status Code                 | Content Type                |
-| --------------------------- | --------------------------- | --------------------------- |
-| errors.ErrorResponse        | 400, 401, 403               | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
-| errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
+| Error Type                        | Status Code                       | Content Type                      |
+| --------------------------------- | --------------------------------- | --------------------------------- |
+| errors.ErrorResponse              | 400, 401, 403, 404, 409, 422, 424 | application/json                  |
+| errors.ErrorResponse              | 500, 503                          | application/json                  |
+| errors.PipeshubDefaultError       | 4XX, 5XX                          | \*/\*                             |
 
 ## regenerateAgentConversationMessage
 
@@ -1240,7 +1286,7 @@ conversation and stream the new answer over Server-Sent Events.
 
 **Request body:**
 
-`chatMode: quick` is required. Other fields are optional and reuse
+`chatMode` is required. Other fields are optional and reuse
 the original model/context when omitted. The body supports:
 - `query` and `attachments` (an edited question and its files, as on the assistant endpoint)
 - `filters`
@@ -1268,6 +1314,19 @@ responses before the stream starts. Valid-shape requests that fail
 conversation lookup or regenerate rules are reported as
 `RUN_ERROR` events after stream initialization.
 
+**Routing (one request)**
+
+The server decides whether the durable agent harness or today's
+loop regenerates the answer, as it does for a new message, and the
+answer streams on this response either way. On the durable harness
+the stored question is asked again, the first `conversation_created`
+frame carries the conversation's id and `runId`, and each frame an
+SSE `id`: a client whose connection drops follows the same run with
+`GET .../runs/{runId}/stream` and `Last-Event-ID`. The body's
+`runId` (or `Idempotency-Key`) names the regenerate, so sending it
+again streams the same run. A refusal answers its HTTP error before
+any SSE byte.
+
 
 ### Example Usage
 
@@ -1287,6 +1346,10 @@ async function run() {
     conversationId: "<value>",
     messageId: "<value>",
     body: {
+      createdAfter: "2025-03-31",
+      createdBefore: "2025-03-31",
+      modifiedAfter: "2025-03-31",
+      modifiedBefore: "2025-03-31",
       answers: "User selections:\n1. \"Which region?\" → EU",
       modelKey: "05438a37-68f2-4641-a8dc-6c47e63278ca",
       modelName: "gpt-5.4-mini",
@@ -1331,6 +1394,10 @@ async function run() {
     conversationId: "<value>",
     messageId: "<value>",
     body: {
+      createdAfter: "2025-03-31",
+      createdBefore: "2025-03-31",
+      modifiedAfter: "2025-03-31",
+      modifiedBefore: "2025-03-31",
       answers: "User selections:\n1. \"Which region?\" → EU",
       modelKey: "05438a37-68f2-4641-a8dc-6c47e63278ca",
       modelName: "gpt-5.4-mini",
@@ -1372,11 +1439,11 @@ run();
 
 ### Errors
 
-| Error Type                  | Status Code                 | Content Type                |
-| --------------------------- | --------------------------- | --------------------------- |
-| errors.ErrorResponse        | 400, 401, 403               | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
-| errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
+| Error Type                        | Status Code                       | Content Type                      |
+| --------------------------------- | --------------------------------- | --------------------------------- |
+| errors.ErrorResponse              | 400, 401, 403, 404, 409, 422, 424 | application/json                  |
+| errors.ErrorResponse              | 500, 503                          | application/json                  |
+| errors.PipeshubDefaultError       | 4XX, 5XX                          | \*/\*                             |
 
 ## forkAgentConversation
 
@@ -1384,7 +1451,19 @@ Copy this agent conversation into a new private chat owned by the
 caller, including every message up to and including `messageId`. The
 original conversation is left unchanged.
 
-Only the owner of the conversation can fork it; anyone else gets 404.
+Only the owner of the conversation can fork it, unless collaborative
+chats are on, where the rules of `forkConversation` apply. Anyone else
+gets 404.
+
+The copy stands on its own. Copied messages keep their text, saved
+steps (`parts`) and attachments and are marked `copied: true`, but
+they name none of the original's runs: a run's timeline, follow-ups
+and activity are read only through the conversation it ran in.
+Citations become new documents of the fork's own, so erasing either
+conversation leaves the other whole. A collaborator's turn becomes a
+placeholder (`foreignTurn: true`). A fork of a conversation on the
+durable agent harness stays on it, with a workspace of its own that
+starts empty.
 
 
 ### Example Usage
@@ -1463,7 +1542,7 @@ run();
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
 | errors.ErrorResponse        | 400, 401, 403, 404          | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 500, 503                    | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
 ## cancelAgentConversationStream
@@ -1490,6 +1569,14 @@ request could not be published.
 `runId` that exists but was registered under a different
 conversation (even one owned by the same caller) is rejected with
 `403`, same as a `runId` owned by a different user/org.
+
+**Durable turns**
+
+When the durable agent harness took the turn, this route stops it
+too: `runId` may be the one the turn was sent with or the durable
+run's own (from `conversation_created`), and the answer is
+`{ cancelled: true }` once the cancel is recorded. Closing the
+stream does not stop a durable turn; this route does.
 
 
 ### Example Usage
@@ -1684,9 +1771,20 @@ complete answer. The JSON counterpart of
 Every failure after step 1 is persisted: the conversation ends with
 status `Failed`, a `failReason`, and an `error` message, and the
 response carries `X-Conversation-Id` so the caller can fetch it.
-A 4xx from the AI backend (for example no model configured) keeps
-its status and user-facing message; other failures return 500 with
-a generic message.
+A run that ends on an error answer (the model provider failed
+partway, or the run's spending limit stopped it) is saved exactly as
+the streaming route saves it, and is answered with that error's
+status, not a success: 400, 403 (no access
+to the selected model), 409 (a tool action needs an admin to
+reconcile it), 413, 422, 424, 429, 502 or 504. A 4xx carries the
+answer's words; a 5xx carries a generic message unless the words
+are on PipesHub's reader-safety allowlist (messages written for the
+reader), and the answer's words stay in the saved conversation.
+Any other 4xx from the AI backend (for example no model
+configured) keeps its status and user-facing message; any other 5xx
+is a 502 (501, 503 and 504 kept) with a generic message. A successful
+AI-service response with no answer, or an answer that could not be
+saved, is a 500.
 
 The response arrives only when the whole answer is ready, which can
 take minutes for agent runs. Allow a generous client and proxy
@@ -1850,12 +1948,14 @@ run();
 
 ### Errors
 
-| Error Type                  | Status Code                 | Content Type                |
-| --------------------------- | --------------------------- | --------------------------- |
-| errors.ErrorResponse        | 400, 401, 403               | application/json            |
-| errors.ErrorResponse        | 404, 424                    | application/json            |
-| errors.ErrorResponse        | 500, 503, 504               | application/json            |
-| errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
+| Error Type                    | Status Code                   | Content Type                  |
+| ----------------------------- | ----------------------------- | ----------------------------- |
+| errors.ErrorResponse          | 400, 401, 403                 | application/json              |
+| errors.ErrorResponse          | 404, 409, 413, 422, 424       | application/json              |
+| errors.RateLimitErrorResponse | 429                           | application/json              |
+| errors.ErrorResponse          | 429                           | application/json              |
+| errors.ErrorResponse          | 500, 502, 503, 504            | application/json              |
+| errors.PipeshubDefaultError   | 4XX, 5XX                      | \*/\*                         |
 
 ## archiveAgentConversation
 
@@ -1936,7 +2036,7 @@ run();
 
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
-| errors.ErrorResponse        | 400, 401, 403, 404          | application/json            |
+| errors.ErrorResponse        | 400, 401, 403, 404, 409     | application/json            |
 | errors.ErrorResponse        | 500                         | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
@@ -2019,7 +2119,7 @@ run();
 
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
-| errors.ErrorResponse        | 400, 401, 403, 404          | application/json            |
+| errors.ErrorResponse        | 400, 401, 403, 404, 409     | application/json            |
 | errors.ErrorResponse        | 500                         | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
@@ -2121,17 +2221,14 @@ run();
 
 ## deleteAgentConversationById
 
-Soft-deletes an agent conversation owned by the authenticated user.
+Deletes an agent conversation owned by the authenticated user and
+schedules the erasure of everything stored for it, as
+`DELETE /conversations/{conversationId}` does.
 
 The controller scopes the lookup by `_id`, `orgId`, `userId`, and
-`agentKey`. If no matching writable conversation is found, the route is
-intentionally a no-op and still returns HTTP 200 with `conversation: null`.
-
-This makes the operation idempotent:
-
-- deleting a nonexistent conversation returns success with `null`
-- deleting through a different `agentKey` returns success with `null`
-- deleting an already deleted conversation returns success with `null`
+`agentKey`. If no matching writable conversation is found, the route answers
+`404` (`CONVERSATION_NOT_FOUND`): a conversation that does not exist, belongs
+to a different `agentKey`, or was already deleted.
 
 **Artifacts:** before the conversation is marked deleted, every artifact
 the caller created in it is deleted for good (every version and stored
@@ -2213,13 +2310,13 @@ run();
 
 | Error Type                  | Status Code                 | Content Type                |
 | --------------------------- | --------------------------- | --------------------------- |
-| errors.ErrorResponse        | 400, 401, 403               | application/json            |
-| errors.ErrorResponse        | 500                         | application/json            |
+| errors.ErrorResponse        | 400, 401, 403, 404          | application/json            |
+| errors.ErrorResponse        | 500, 502                    | application/json            |
 | errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
 
 ## getAgentConversationById
 
-Returns the conversation with paginated/sorted messages and filter metadata.
+Returns the conversation with one page of its messages and filter metadata.
 
 **Message Pagination:**
 
@@ -2229,6 +2326,9 @@ batch. Increment `page` to load older batches (used by the infinite-scroll
 
 - `page`: Page number (default: 1)
 - `limit`: Messages per page (default: 20, max: 100)
+
+The messages are not filtered: `startDate`, `endDate` and
+`messageType` are accepted and have no effect.
 
 
 ### Example Usage
@@ -2400,6 +2500,10 @@ The JSON counterpart of `POST /agents/{agentKey}/conversations/stream`.
 
 **How a turn runs**
 
+0. The caller's access to the agent is checked. A refusal (404, or
+   503 when the agent check cannot be
+   answered) saves no conversation or message and sends no
+   `X-Conversation-Id`.
 1. The user's message is saved (in its own short transaction on a
    replica set).
 2. The AI backend runs the same agent-loop pipeline as the `/stream`
@@ -2412,9 +2516,20 @@ The JSON counterpart of `POST /agents/{agentKey}/conversations/stream`.
 Every failure after step 1 is persisted: the conversation ends with
 status `Failed`, a `failReason`, and an `error` message, and the
 response carries `X-Conversation-Id` so the caller can fetch it.
-A 4xx from the AI backend (for example no model configured) keeps
-its status and user-facing message; other failures return 500 with
-a generic message.
+A run that ends on an error answer (the model provider failed
+partway, or the run's spending limit stopped it) is saved exactly as
+the streaming route saves it, and is answered with that error's
+status, not a success: 400, 403 (no access
+to the selected model), 409 (a tool action needs an admin to
+reconcile it), 413, 422, 424, 429, 502 or 504. A 4xx carries the
+answer's words; a 5xx carries a generic message unless the words
+are on PipesHub's reader-safety allowlist (messages written for the
+reader), and the answer's words stay in the saved conversation.
+Any other 4xx from the AI backend (for example no model
+configured) keeps its status and user-facing message; any other 5xx
+is a 502 (501, 503 and 504 kept) with a generic message. A successful
+AI-service response with no answer, or an answer that could not be
+saved, is a 500.
 
 The response arrives only when the whole answer is ready, which can
 take minutes for agent runs. Allow a generous client and proxy
@@ -2590,9 +2705,11 @@ run();
 
 ### Errors
 
-| Error Type                  | Status Code                 | Content Type                |
-| --------------------------- | --------------------------- | --------------------------- |
-| errors.ErrorResponse        | 400, 401, 403, 409          | application/json            |
-| errors.ErrorResponse        | 404, 424                    | application/json            |
-| errors.ErrorResponse        | 500, 503, 504               | application/json            |
-| errors.PipeshubDefaultError | 4XX, 5XX                    | \*/\*                       |
+| Error Type                    | Status Code                   | Content Type                  |
+| ----------------------------- | ----------------------------- | ----------------------------- |
+| errors.ErrorResponse          | 400, 401, 403, 409            | application/json              |
+| errors.ErrorResponse          | 404, 413, 422, 424            | application/json              |
+| errors.RateLimitErrorResponse | 429                           | application/json              |
+| errors.ErrorResponse          | 429                           | application/json              |
+| errors.ErrorResponse          | 500, 502, 503, 504            | application/json              |
+| errors.PipeshubDefaultError   | 4XX, 5XX                      | \*/\*                         |

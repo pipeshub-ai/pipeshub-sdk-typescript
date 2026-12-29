@@ -39,7 +39,8 @@ import { Result } from "../types/fp.js";
  * This endpoint returns only conversations where `isArchived: true` and `archivedBy`
  * is set. Results include conversations the caller owns and those shared with them
  * (`isShared` and the caller listed in `sharedWith`). Deleted and agent
- * conversations are never listed. Each item carries its `messages`.
+ * conversations are never listed. Each item carries its `messages`. On rows
+ * the caller does not own, `sharedWith` is left out.
  *
  * **Filtering and sorting:**
  *

@@ -31,25 +31,36 @@ import { Result } from "../types/fp.js";
  * Create OAuth configuration
  *
  * @remarks
- * Create a new OAuth configuration for a connector type.<br><br>
- * <b>Admin Only:</b><br>
+ * Create a new OAuth configuration for a connector type.
+ *
+ * **Admin Only:**
+ *
  * Only admins can create OAuth configurations. These provide the
- * OAuth credentials needed for users to authenticate connectors.<br><br>
- * <b>Use Case:</b><br>
+ * OAuth credentials needed for users to authenticate connectors.
+ *
+ * **Use Case:**
+ *
  * Before users can create Google Drive connectors with OAuth,
  * an admin must create an OAuth configuration with the Google
- * OAuth client ID and secret.<br><br>
+ * OAuth client ID and secret.
+ *
  * The response carries the credential-free view of the new configuration; the
- * credentials are never echoed back. Success is reported as `200`, not `201`.<br><br>
- * <b>The connector type is not checked.</b> `connectorType` is not compared with the OAuth
+ * credentials are never echoed back. Success is reported as `200`, not `201`.
+ *
+ * **The connector type is not checked.** `connectorType` is not compared with the OAuth
  * registry, so a misspelled or wrongly-cased name (`confluence` for `Confluence`) does not
  * fail: the configuration is stored under that name with the default icon and an empty
  * group, description and category list. It is then returned by
  * `GET /oauth/{connectorType}` for that same name but never by `GET /oauth`, which only
- * walks the registered types.<br><br>
+ * walks the registered types.
+ *
  * Body fields other than `oauthInstanceName`, `config` and `baseUrl` are ignored.
  *
- * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
+ * **Interactive session only:**
+ *
+ * OAuth access tokens and personal access tokens are refused with `403`.
+ *
+ * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
 export function oAuthConfigurationCreateOAuthConfig(
   client: PipeshubCore,
@@ -123,13 +134,13 @@ async function $do(
   }));
 
   const securityInput = await extractSecurity(client._options.security);
-  const requestSecurity = resolveGlobalSecurity(securityInput, [0, 1]);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,
     baseURL: options?.serverURL ?? client._baseURL ?? "",
     operationID: "createOAuthConfig",
-    oAuth2Scopes: ["connector:write"],
+    oAuth2Scopes: null,
 
     resolvedSecurity: requestSecurity,
 
@@ -185,7 +196,7 @@ async function $do(
   >(
     M.json(200, operations.CreateOAuthConfigResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 409], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

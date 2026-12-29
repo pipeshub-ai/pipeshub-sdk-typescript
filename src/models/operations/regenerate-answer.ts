@@ -3,9 +3,19 @@
  */
 
 import * as z from "zod/v4-mini";
+import { remap as remap$ } from "../../lib/primitives.js";
 import * as models from "../index.js";
 
 export type RegenerateAnswerRequest = {
+  /**
+   * Names this turn so a client can send it again without a second run:
+   *
+   * @remarks
+   * a turn the durable agent harness admitted under the same key streams
+   * that run again. Without it, the body's `runId` names the turn.
+   * 1-128 characters of `A-Z a-z 0-9 . _ : -`; anything else is a `400`.
+   */
+  idempotencyKey?: string | undefined;
   conversationId: string;
   /**
    * ID of the message to regenerate response for
@@ -19,6 +29,7 @@ export type RegenerateAnswerRequest = {
 
 /** @internal */
 export type RegenerateAnswerRequest$Outbound = {
+  "Idempotency-Key"?: string | undefined;
   conversationId: string;
   messageId: string;
   body?: models.RegenerateRequest$Outbound | undefined;
@@ -28,11 +39,19 @@ export type RegenerateAnswerRequest$Outbound = {
 export const RegenerateAnswerRequest$outboundSchema: z.ZodMiniType<
   RegenerateAnswerRequest$Outbound,
   RegenerateAnswerRequest
-> = z.object({
-  conversationId: z.string(),
-  messageId: z.string(),
-  body: z.optional(models.RegenerateRequest$outboundSchema),
-});
+> = z.pipe(
+  z.object({
+    idempotencyKey: z.optional(z.string()),
+    conversationId: z.string(),
+    messageId: z.string(),
+    body: z.optional(models.RegenerateRequest$outboundSchema),
+  }),
+  z.transform((v) => {
+    return remap$(v, {
+      idempotencyKey: "Idempotency-Key",
+    });
+  }),
+);
 
 export function regenerateAnswerRequestToJSON(
   regenerateAnswerRequest: RegenerateAnswerRequest,

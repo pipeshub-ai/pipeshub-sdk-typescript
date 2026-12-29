@@ -9,12 +9,22 @@ let value: AddMessageRequest = {
   conversationId: "<value>",
   body: {
     query: "Can you elaborate on the revenue trends?",
+    appliedFilters: {
+      createdAfter: "2025-03-31",
+      createdBefore: "2025-03-31",
+      modifiedAfter: "2025-03-31",
+      modifiedBefore: "2025-03-31",
+    },
     timezone: "America/New_York",
     currentTime: new Date("2026-04-12T16:00:00+05:30"),
     tools: [
       "jira.create_issue",
       "confluence.search_content",
     ],
+    createdAfter: "2025-03-31",
+    createdBefore: "2025-03-31",
+    modifiedAfter: "2025-03-31",
+    modifiedBefore: "2025-03-31",
   },
 };
 ```

@@ -7,7 +7,20 @@ Conversation with paginated messages, applied filter metadata, and request metad
 ```typescript
 import { GetConversationByIdResponse } from "@pipeshub-ai/sdk/models/operations";
 
-let value: GetConversationByIdResponse = {};
+let value: GetConversationByIdResponse = {
+  conversation: {
+    messages: [
+      {
+        appliedFilters: {
+          createdAfter: "2025-03-31",
+          createdBefore: "2025-03-31",
+          modifiedAfter: "2025-03-31",
+          modifiedBefore: "2025-03-31",
+        },
+      },
+    ],
+  },
+};
 ```
 
 ## Fields

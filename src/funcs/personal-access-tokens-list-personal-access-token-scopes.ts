@@ -28,12 +28,16 @@ import { Result } from "../types/fp.js";
  * List scopes available for a new personal access token
  *
  * @remarks
- * Returns the org's configured `MCP_SCOPES` as a flat array of scope
- * definitions, for populating the create-token scope picker. Unlike
- * `GET /oauth-clients/scopes`, this is **not** grouped by category and
- * **not** role-aware — every org member sees the same set, since PAT
- * scope selection isn't gated by admin status. The handler reads no query
+ * Returns the scopes the caller may grant a new PAT as a flat array of
+ * scope definitions, for populating the create-token scope picker: what
+ * `GET /oauth-clients/scopes` offers the same caller (admin-only scopes
+ * for org admins only), less `offline_access` (a PAT gets no refresh
+ * token) and any stock `MCP_SCOPES` scope the instance's `MCP_SCOPES`
+ * leaves out.
+ * Unlike that route, it is **not** grouped by category. The handler reads no query
  * parameters and ignores any that are sent.
+ *
+ * Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
  *
  * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
@@ -43,9 +47,8 @@ export function personalAccessTokensListPersonalAccessTokenScopes(
 ): APIPromise<
   Result<
     models.PatScopesListResponse,
-    | errors.ApplicationJsonErrorResponse
     | errors.ErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -69,9 +72,8 @@ async function $do(
   [
     Result<
       models.PatScopesListResponse,
-      | errors.ApplicationJsonErrorResponse
       | errors.ErrorResponse
-      | errors.OAuthClientManagementRateLimitError
+      | errors.RateLimitErrorResponse
       | PipeshubError
       | ResponseValidationError
       | ConnectionError
@@ -140,9 +142,8 @@ async function $do(
 
   const [result] = await M.match<
     models.PatScopesListResponse,
-    | errors.ApplicationJsonErrorResponse
     | errors.ErrorResponse
-    | errors.OAuthClientManagementRateLimitError
+    | errors.RateLimitErrorResponse
     | PipeshubError
     | ResponseValidationError
     | ConnectionError
@@ -153,9 +154,8 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.PatScopesListResponse$inboundSchema),
-    M.jsonErr(401, errors.ApplicationJsonErrorResponse$inboundSchema),
-    M.jsonErr([400, 403], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(429, errors.OAuthClientManagementRateLimitError$inboundSchema),
+    M.jsonErr([400, 401, 403], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(429, errors.RateLimitErrorResponse$inboundSchema),
     M.jsonErr(500, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

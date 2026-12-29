@@ -46,13 +46,12 @@ export type CreateConnectorRequest = {
   connectorType: string;
   instanceName: string;
   /**
-   * Scope determines visibility and access control for connectors:<br>
+   * Scope determines visibility and access control for connectors:
    *
    * @remarks
-   * <ul>
-   * <li><code>team</code> - Available to all users in the organization (admin-only creation)</li>
-   * <li><code>personal</code> - Private to the creating user only</li>
-   * </ul>
+   *
+   * - `team` - Available to all users in the organization (admin-only creation)
+   * - `personal` - Private to the creating user only
    */
   scope: ConnectorScope;
   /**

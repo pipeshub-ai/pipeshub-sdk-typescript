@@ -20,7 +20,6 @@ const value: models.PopulatedCitationReference = {};
 ```typescript
 const value: models.RedactedSource = {
   redacted: true,
-  reason: "no_access",
 };
 ```
 

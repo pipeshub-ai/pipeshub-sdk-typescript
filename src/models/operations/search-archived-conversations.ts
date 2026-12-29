@@ -14,7 +14,10 @@ import * as models from "../index.js";
 
 export type SearchArchivedConversationsRequest = {
   /**
-   * Search term to match against conversation titles and message content (max 1000 chars)
+   * Search term to match against conversation titles, and against the message content of the
+   *
+   * @remarks
+   * caller's own conversations (max 1000 chars)
    */
   search: string;
   /**
@@ -110,6 +113,15 @@ export type SearchArchivedConversationsAccessLevel = OpenEnum<
   typeof SearchArchivedConversationsAccessLevel
 >;
 
+export const ConversationListItemRole = {
+  Owner: "owner",
+  Collaborator: "collaborator",
+  Viewer: "viewer",
+} as const;
+export type ConversationListItemRole = OpenEnum<
+  typeof ConversationListItemRole
+>;
+
 /**
  * Only meaningful when `projectId` is set. `private` (default)
  *
@@ -157,6 +169,10 @@ export type SearchArchivedConversationsSource = OpenEnum<
  */
 export type SearchArchivedConversationsConversation = {
   /**
+   * ADR-UI-01 D2: the conversation's run state for the caller (working, needs you, finished unseen); absent while the agent harness is off or the state could not be read
+   */
+  harnessState?: models.AgentHarnessConversationRunState | undefined;
+  /**
    * Agent identifier — present only when `source` is `agent`
    */
   agentKey?: string | undefined;
@@ -191,6 +207,7 @@ export type SearchArchivedConversationsConversation = {
   updatedAt?: Date | undefined;
   isOwner?: boolean | undefined;
   accessLevel?: SearchArchivedConversationsAccessLevel | undefined;
+  role?: ConversationListItemRole | undefined;
   /**
    * `true` when the owner pinned this conversation. Absent on
    *
@@ -200,6 +217,22 @@ export type SearchArchivedConversationsConversation = {
    * owner: lists with `source=shared` omit it.
    */
   isPinned?: boolean | undefined;
+  /**
+   * `true` on a temporary chat. Absent or `false` on a normal
+   *
+   * @remarks
+   * conversation. Temporary chats do not appear in list, search,
+   * archive or project endpoints.
+   */
+  isTemporary?: boolean | undefined;
+  /**
+   * Expiry threshold for a temporary chat. After this time a sweeper
+   *
+   * @remarks
+   * attempts hard-deletion (and may retry on a later pass if cleanup
+   * fails). Absent on a normal conversation.
+   */
+  expiresAt?: Date | undefined;
   /**
    * The project this conversation is linked to, if any. Set via
    *
@@ -451,6 +484,12 @@ export const SearchArchivedConversationsAccessLevel$inboundSchema:
     .inboundSchema(SearchArchivedConversationsAccessLevel);
 
 /** @internal */
+export const ConversationListItemRole$inboundSchema: z.ZodMiniType<
+  ConversationListItemRole,
+  unknown
+> = openEnums.inboundSchema(ConversationListItemRole);
+
+/** @internal */
 export const SearchArchivedConversationsProjectVisibility$inboundSchema:
   z.ZodMiniType<SearchArchivedConversationsProjectVisibility, unknown> =
     openEnums.inboundSchema(SearchArchivedConversationsProjectVisibility);
@@ -465,6 +504,9 @@ export const SearchArchivedConversationsSource$inboundSchema: z.ZodMiniType<
 export const SearchArchivedConversationsConversation$inboundSchema:
   z.ZodMiniType<SearchArchivedConversationsConversation, unknown> = z.pipe(
     z.object({
+      harnessState: types.optional(
+        models.AgentHarnessConversationRunState$inboundSchema,
+      ),
       agentKey: types.optional(types.string()),
       _id: types.optional(types.string()),
       userId: types.optional(types.string()),
@@ -496,7 +538,10 @@ export const SearchArchivedConversationsConversation$inboundSchema:
       accessLevel: types.optional(
         SearchArchivedConversationsAccessLevel$inboundSchema,
       ),
+      role: types.optional(ConversationListItemRole$inboundSchema),
       isPinned: types.optional(types.boolean()),
+      isTemporary: types.optional(types.boolean()),
+      expiresAt: types.optional(types.date()),
       projectId: z.optional(z.nullable(types.string())),
       projectVisibility: z.optional(
         z.nullable(SearchArchivedConversationsProjectVisibility$inboundSchema),

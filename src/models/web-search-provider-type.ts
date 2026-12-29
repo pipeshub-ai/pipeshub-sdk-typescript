@@ -7,7 +7,7 @@ import * as openEnums from "../types/enums.js";
 import { OpenEnum } from "../types/enums.js";
 
 /**
- * Supported web search provider. crawl4ai only reads pages (it backs up the built-in page reader) and cannot be the default; firecrawl both searches and reads pages. searxng, firecrawl and crawl4ai take a baseUrl; firecrawl defaults to its cloud API.
+ * Supported web search provider. crawl4ai only reads pages (it backs up the built-in page reader) and cannot be the default; firecrawl both searches and reads pages. searxng, firecrawl and crawl4ai take a baseUrl; firecrawl defaults to its cloud API. keenable works without an apiKey (keyless public endpoint) and uses the keyed endpoint when one is set.
  */
 export const WebSearchProviderType = {
   Duckduckgo: "duckduckgo",
@@ -18,9 +18,10 @@ export const WebSearchProviderType = {
   Searxng: "searxng",
   Firecrawl: "firecrawl",
   Crawl4ai: "crawl4ai",
+  Keenable: "keenable",
 } as const;
 /**
- * Supported web search provider. crawl4ai only reads pages (it backs up the built-in page reader) and cannot be the default; firecrawl both searches and reads pages. searxng, firecrawl and crawl4ai take a baseUrl; firecrawl defaults to its cloud API.
+ * Supported web search provider. crawl4ai only reads pages (it backs up the built-in page reader) and cannot be the default; firecrawl both searches and reads pages. searxng, firecrawl and crawl4ai take a baseUrl; firecrawl defaults to its cloud API. keenable works without an apiKey (keyless public endpoint) and uses the keyed endpoint when one is set.
  */
 export type WebSearchProviderType = OpenEnum<typeof WebSearchProviderType>;
 

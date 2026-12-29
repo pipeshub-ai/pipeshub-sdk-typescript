@@ -49,10 +49,13 @@ import { Result } from "../types/fp.js";
  *
  * **Access:** any role on the record's knowledge base may reindex it, `READER` included.
  * For a connector record, read access to the record is enough. A record of a disabled
- * connector is refused with `409`, a record in the trash with `400`.
+ * connector is refused with `409`, an uploaded file in the trash with `400`; both are told
+ * only to a caller who may open the record. Nobody can open a connector record in the trash,
+ * so it is answered like any record the caller has no access to.
  *
- * **Request:** only `depth` and `statusFilters` are read; other body fields (`force`
- * included) and any query parameter are ignored. The body is optional.
+ * **Request:** only `depth`, `statusFilters` and `force` are read; other body fields and any
+ * query parameter are ignored. The body is optional. `force: true` re-parses and re-indexes the
+ * record without reusing any stored result.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -190,7 +193,10 @@ async function $do(
     | SDKValidationError
   >(
     M.json(200, models.ReIndexRecordResponseSchema$inboundSchema),
-    M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
+    M.jsonErr(
+      [400, 401, 403, 404, 409, 424],
+      errors.ErrorResponse$inboundSchema,
+    ),
     M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

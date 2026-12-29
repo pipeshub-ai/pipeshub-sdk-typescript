@@ -31,18 +31,36 @@ import { Result } from "../types/fp.js";
  * Update authentication configuration
  *
  * @remarks
- * Update only the authentication configuration.<br><br>
- * <b>Use Case:</b><br>
+ * Update only the authentication configuration.
+ *
+ * **Use Case:**
+ *
  * Use this when you need to update credentials without changing
- * sync or filter settings. Useful for credential rotation.<br><br>
- * <b>Prerequisites:</b><br>
+ * sync or filter settings. Useful for credential rotation.
+ *
+ * **Prerequisites:**
+ *
  * Connector must be disabled. This endpoint clears OAuth state,
- * requiring re-authentication for OAuth connectors.<br><br>
- * <b>Secrets:</b><br>
- * A secret field sent as <code>••••••••</code> keeps the stored value; send a
+ * requiring re-authentication for OAuth connectors.
+ *
+ * **Secrets:**
+ *
+ * A secret field sent as `••••••••` keeps the stored value; send a
  * new value to replace it. The response masks stored secrets the same way.
  *
- * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
+ * **OAuth app:**
+ *
+ * On a personal connector, client credentials update the caller's own OAuth app named in
+ * `auth.oauthConfigId`, or create one (every required field, the secret too) when that
+ * app is the organization's or not named. They never change an organization app, an admin's
+ * included. `auth.connectorScope` is set by the server from the connector; a sent
+ * value is ignored.
+ *
+ * **Interactive session only:**
+ *
+ * OAuth access tokens and personal access tokens are refused with `403`.
+ *
+ * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
 export function connectorConfigurationUpdateConnectorAuthConfig(
   client: PipeshubCore,
@@ -119,13 +137,13 @@ async function $do(
   }));
 
   const securityInput = await extractSecurity(client._options.security);
-  const requestSecurity = resolveGlobalSecurity(securityInput, [0, 1]);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,
     baseURL: options?.serverURL ?? client._baseURL ?? "",
     operationID: "updateConnectorAuthConfig",
-    oAuth2Scopes: ["connector:write"],
+    oAuth2Scopes: null,
 
     resolvedSecurity: requestSecurity,
 
@@ -181,7 +199,7 @@ async function $do(
   >(
     M.json(200, operations.UpdateConnectorAuthConfigResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

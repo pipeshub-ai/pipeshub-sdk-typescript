@@ -146,6 +146,10 @@ export type SearchHistoryRequest = {
  */
 export type InternalServerErrorError = {
   /**
+   * Public, structured context for domain errors (unprefixed `code`). Present in every environment; absent for other errors.
+   */
+  details?: { [k: string]: any } | undefined;
+  /**
    * Identifier for this request, echoed so a bug report can quote it.
    *
    * @remarks
@@ -173,6 +177,10 @@ export type InternalServerErrorError = {
  */
 export type ForbiddenError = {
   /**
+   * Public, structured context for domain errors (unprefixed `code`). Present in every environment; absent for other errors.
+   */
+  details?: { [k: string]: any } | undefined;
+  /**
    * Identifier for this request, echoed so a bug report can quote it.
    *
    * @remarks
@@ -197,6 +205,10 @@ export type ForbiddenError = {
  * Error payload.
  */
 export type UnauthorizedError = {
+  /**
+   * Public, structured context for domain errors (unprefixed `code`). Present in every environment; absent for other errors.
+   */
+  details?: { [k: string]: any } | undefined;
   /**
    * Identifier for this request, echoed so a bug report can quote it.
    *
@@ -223,6 +235,10 @@ export type UnauthorizedError = {
  * Error payload.
  */
 export type BadRequestError = {
+  /**
+   * Public, structured context for domain errors (unprefixed `code`). Present in every environment; absent for other errors.
+   */
+  details?: { [k: string]: any } | undefined;
   /**
    * Identifier for this request, echoed so a bug report can quote it.
    *
@@ -301,6 +317,7 @@ export const InternalServerErrorError$inboundSchema: z.ZodMiniType<
   InternalServerErrorError,
   unknown
 > = z.object({
+  details: types.optional(z.record(z.string(), z.any())),
   requestId: types.optional(types.string()),
   code: types.string(),
   message: types.string(),
@@ -321,6 +338,7 @@ export const ForbiddenError$inboundSchema: z.ZodMiniType<
   ForbiddenError,
   unknown
 > = z.object({
+  details: types.optional(z.record(z.string(), z.any())),
   requestId: types.optional(types.string()),
   code: types.string(),
   message: types.string(),
@@ -341,6 +359,7 @@ export const UnauthorizedError$inboundSchema: z.ZodMiniType<
   UnauthorizedError,
   unknown
 > = z.object({
+  details: types.optional(z.record(z.string(), z.any())),
   requestId: types.optional(types.string()),
   code: types.string(),
   message: types.string(),
@@ -361,6 +380,7 @@ export const BadRequestError$inboundSchema: z.ZodMiniType<
   BadRequestError,
   unknown
 > = z.object({
+  details: types.optional(z.record(z.string(), z.any())),
   requestId: types.optional(types.string()),
   code: types.string(),
   message: types.string(),

@@ -44,14 +44,29 @@ export type NavigateKnowledgeGraphResponseSchemaCurrent = {
  * Pagination envelope for a navigate listing.
  */
 export type NavigateKnowledgeGraphResponseSchemaPagination = {
-  page: number;
+  /**
+   * The page number asked for. Null on a page reached by `cursor`: such a page has a position (`start_index`), not a number.
+   */
+  page: number | null;
   limit: number;
   /**
-   * Total children of the current node, ignoring pagination.
+   * 1-based position of the page's first row in the listing. Null when the listing does not report it.
+   */
+  startIndex?: number | null | undefined;
+  /**
+   * Total children of the current node, ignoring pagination. A lower bound when `total_capped` is `true`.
    */
   total: number;
+  /**
+   * `true` when the listing stopped counting at a cap, so `total` is a lower bound and more children exist. Page with `has_next` and `next_cursor`, not with the total.
+   */
+  totalCapped?: boolean | undefined;
   hasNext: boolean;
   hasPrev: boolean;
+  /**
+   * Pass as `cursor` to get the next page. Null on the last page, and for a root that lists the items a connection's limit names, which pages by `page` only.
+   */
+  nextCursor?: string | null | undefined;
 };
 
 /**
@@ -78,7 +93,7 @@ export type NavigateKnowledgeGraphResponseSchema = {
    */
   rows: Array<KnowledgeGraphNodeRowSchema>;
   /**
-   * Cross-referenced records (non-containment edges), e.g. the Confluence page linked from a Jira ticket. Page 1 only.
+   * Cross-referenced records (non-containment edges), e.g. the Confluence page linked from a Jira ticket. For a mail, first the mails before and after it in its email thread, oldest first (up to 5 each way). Page 1 only.
    */
   related: Array<KnowledgeGraphNodeRowSchema>;
   pagination: NavigateKnowledgeGraphResponseSchemaPagination | null;
@@ -144,16 +159,22 @@ export const NavigateKnowledgeGraphResponseSchemaPagination$inboundSchema:
   z.ZodMiniType<NavigateKnowledgeGraphResponseSchemaPagination, unknown> = z
     .pipe(
       z.object({
-        page: types.number(),
+        page: types.nullable(types.number()),
         limit: types.number(),
+        start_index: z.optional(z.nullable(types.number())),
         total: types.number(),
+        total_capped: types.optional(types.boolean()),
         has_next: types.boolean(),
         has_prev: types.boolean(),
+        next_cursor: z.optional(z.nullable(types.string())),
       }),
       z.transform((v) => {
         return remap$(v, {
+          "start_index": "startIndex",
+          "total_capped": "totalCapped",
           "has_next": "hasNext",
           "has_prev": "hasPrev",
+          "next_cursor": "nextCursor",
         });
       }),
     );

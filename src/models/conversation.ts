@@ -131,6 +131,27 @@ export const ConversationAccessLevel = {
 export type ConversationAccessLevel = OpenEnum<typeof ConversationAccessLevel>;
 
 /**
+ * Computed per request. The requester's role: `owner`; a `write`
+ *
+ * @remarks
+ * share is `collaborator`, a `read` share (or no share, such as a
+ * project member) is `viewer`.
+ */
+export const ConversationRole = {
+  Owner: "owner",
+  Collaborator: "collaborator",
+  Viewer: "viewer",
+} as const;
+/**
+ * Computed per request. The requester's role: `owner`; a `write`
+ *
+ * @remarks
+ * share is `collaborator`, a `read` share (or no share, such as a
+ * project member) is `viewer`.
+ */
+export type ConversationRole = OpenEnum<typeof ConversationRole>;
+
+/**
  * Only meaningful when `projectId` is set. `private` (default)
  *
  * @remarks
@@ -250,6 +271,10 @@ export type Conversation = {
    */
   metadata?: { [k: string]: any } | undefined;
   /**
+   * The conversation's change counter; it goes up each time the conversation changes.
+   */
+  rev?: number | undefined;
+  /**
    * Unix timestamp of last activity
    */
   lastActivityAt?: number | undefined;
@@ -270,6 +295,14 @@ export type Conversation = {
    */
   accessLevel?: ConversationAccessLevel | undefined;
   /**
+   * Computed per request. The requester's role: `owner`; a `write`
+   *
+   * @remarks
+   * share is `collaborator`, a `read` share (or no share, such as a
+   * project member) is `viewer`.
+   */
+  role?: ConversationRole | undefined;
+  /**
    * The project this conversation is linked to, if any. Set via
    *
    * @remarks
@@ -286,6 +319,14 @@ export type Conversation = {
    * `PATCH /conversations/{conversationId}/project-visibility`.
    */
   projectVisibility?: ConversationProjectVisibility | null | undefined;
+  /**
+   * The conversation runs on the durable agent harness (returned by
+   *
+   * @remarks
+   * the conversation detail reads). A client reads which harness the
+   * chat is on from this, not from its latest answer.
+   */
+  durable?: boolean | undefined;
   /**
    * Present on conversations the caller received via share. Identifies the
    *
@@ -414,6 +455,12 @@ export const ConversationAccessLevel$inboundSchema: z.ZodMiniType<
 > = openEnums.inboundSchema(ConversationAccessLevel);
 
 /** @internal */
+export const ConversationRole$inboundSchema: z.ZodMiniType<
+  ConversationRole,
+  unknown
+> = openEnums.inboundSchema(ConversationRole);
+
+/** @internal */
 export const ConversationProjectVisibility$inboundSchema: z.ZodMiniType<
   ConversationProjectVisibility,
   unknown
@@ -447,15 +494,18 @@ export const Conversation$inboundSchema: z.ZodMiniType<Conversation, unknown> =
         z.array(z.lazy(() => ConversationConversationError$inboundSchema)),
       ),
       metadata: types.optional(z.record(z.string(), z.any())),
+      rev: types.optional(types.number()),
       lastActivityAt: types.optional(types.number()),
       createdAt: types.optional(types.date()),
       updatedAt: types.optional(types.date()),
       isOwner: types.optional(types.boolean()),
       accessLevel: types.optional(ConversationAccessLevel$inboundSchema),
+      role: types.optional(ConversationRole$inboundSchema),
       projectId: z.optional(z.nullable(types.string())),
       projectVisibility: z.optional(
         z.nullable(ConversationProjectVisibility$inboundSchema),
       ),
+      durable: types.optional(types.boolean()),
       sharedBy: types.optional(ConversationSharedBy$inboundSchema),
       agentKey: types.optional(types.string()),
       __v: types.optional(types.number()),

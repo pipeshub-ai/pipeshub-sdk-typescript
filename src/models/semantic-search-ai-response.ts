@@ -7,6 +7,10 @@ import { remap as remap$ } from "../lib/primitives.js";
 import { safeParse } from "../lib/schemas.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
+import {
+  AccessNotices,
+  AccessNotices$inboundSchema,
+} from "./access-notices.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
 import {
   SemanticSearchAppliedFilters,
@@ -28,6 +32,10 @@ import {
   SemanticSearchTimeline,
   SemanticSearchTimeline$inboundSchema,
 } from "./semantic-search-timeline.js";
+import {
+  SemanticSearchUnindexedMatch,
+  SemanticSearchUnindexedMatch$inboundSchema,
+} from "./semantic-search-unindexed-match.js";
 
 /**
  * Payload returned by the AI retrieval service for a semantic search (embedded in `searchResponse`).
@@ -84,12 +92,53 @@ export type SemanticSearchAiResponse = {
    */
   outsideDates?: SemanticSearchOutsideDates | undefined;
   /**
-   * Present only when part of the search index could not be searched, so the
+   * Present only when a source the caller can reach is syncing or updating permissions, or the check of what the
    *
    * @remarks
-   * results may miss documents: says how many parts failed, for example
-   * `1 of 3 parts of the search index could not be searched, so this search may
-   * have missed documents.`
+   * caller may read could not be made, so results may be incomplete. Codes only; the client words them. A notice
+   * names only a connector the caller can already see, never a record, container or person.
+   */
+  accessNotices?: Array<AccessNotices> | undefined;
+  /**
+   * Present (`true`) only when the search store answered from a partial search.
+   *
+   * @remarks
+   * The results are valid but may be incomplete.
+   */
+  searchDegraded?: boolean | undefined;
+  /**
+   * Present (`true`) only when storage could not read some of the matching documents, so
+   *
+   * @remarks
+   * they are left out and `message` says the results are incomplete. With none left to show,
+   * the search answers `503` (`storage_unavailable`) instead of an empty result.
+   */
+  storageIncomplete?: boolean | undefined;
+  /**
+   * Present only when records match the query by name or meaning but their content is not
+   *
+   * @remarks
+   * indexed yet (just synced, queued, or with automatic indexing off). Search reads
+   * only indexed text, so these are never in `searchResults`; they are found by their
+   * names, and the name must be close in meaning to the query (a shared word alone does not
+   * count). Best match first, up to 10, only records the caller may read, and never a
+   * record `searchResults` already cites. Each carries the reason its content is
+   * missing; pass it on, and do not read a missing passage as a missing record.
+   * Omitted when there are none, when the search has date bounds or `filters.entityFilters`,
+   * and when the lookup could not run. When no indexed content matched (which answers
+   * `404` otherwise), the response is a `200` with empty `searchResults` and this field.
+   */
+  unindexedMatches?: Array<SemanticSearchUnindexedMatch> | undefined;
+  /**
+   * Present only when part of the search could not run, so the results may miss
+   *
+   * @remarks
+   * documents: says why, for example `1 of 3 parts of the search index could not
+   * be searched, so this search may have missed documents.`, or `Some sources
+   * couldn't be read just now, so these results are incomplete.` when storage could
+   * not read some matching documents (they are left out of `searchResults` and
+   * `records`, and `message` says the same). When storage lost some and
+   * nothing is left to show, the search answers `503` instead.
    */
   searchIncomplete?: string | undefined;
 };
@@ -112,6 +161,12 @@ export const SemanticSearchAiResponse$inboundSchema: z.ZodMiniType<
     ),
     timeline: types.optional(SemanticSearchTimeline$inboundSchema),
     outsideDates: types.optional(SemanticSearchOutsideDates$inboundSchema),
+    accessNotices: types.optional(z.array(AccessNotices$inboundSchema)),
+    searchDegraded: types.optional(types.boolean()),
+    storageIncomplete: types.optional(types.boolean()),
+    unindexedMatches: types.optional(
+      z.array(SemanticSearchUnindexedMatch$inboundSchema),
+    ),
     searchIncomplete: types.optional(types.string()),
   }),
   z.transform((v) => {

@@ -1,6 +1,7 @@
 # GetKnowledgeHubRootNodesSortBy
 
 Field to sort results by. Omitted → default `updatedAt`.
+`type` and `origin` list by name where the graph store keeps no such order.
 Any other value is answered `400` ("Invalid sort_by: ...").
 
 
@@ -15,5 +16,5 @@ let value: GetKnowledgeHubRootNodesSortBy = "size";
 ## Values
 
 ```typescript
-"name" | "createdAt" | "updatedAt" | "size" | "type"
+"name" | "createdAt" | "updatedAt" | "size" | "type" | "origin"
 ```

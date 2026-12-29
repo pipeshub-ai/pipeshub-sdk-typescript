@@ -11,26 +11,24 @@ import { SDKValidationError } from "../errors/sdk-validation-error.js";
 import * as models from "../index.js";
 
 /**
- * Scope determines visibility and access control for connectors:<br>
+ * Scope determines visibility and access control for connectors:
  *
  * @remarks
- * <ul>
- * <li><code>team</code> - Available to all users in the organization (admin-only creation)</li>
- * <li><code>personal</code> - Private to the creating user only</li>
- * </ul>
+ *
+ * - `team` - Available to all users in the organization (admin-only creation)
+ * - `personal` - Private to the creating user only
  */
 export const ConnectorInstanceListScope = {
   Team: "team",
   Personal: "personal",
 } as const;
 /**
- * Scope determines visibility and access control for connectors:<br>
+ * Scope determines visibility and access control for connectors:
  *
  * @remarks
- * <ul>
- * <li><code>team</code> - Available to all users in the organization (admin-only creation)</li>
- * <li><code>personal</code> - Private to the creating user only</li>
- * </ul>
+ *
+ * - `team` - Available to all users in the organization (admin-only creation)
+ * - `personal` - Private to the creating user only
  */
 export type ConnectorInstanceListScope = ClosedEnum<
   typeof ConnectorInstanceListScope
@@ -38,7 +36,7 @@ export type ConnectorInstanceListScope = ClosedEnum<
 
 export type ListConnectorInstancesRequest = {
   /**
-   * Filter by scope. Defaults to <code>team</code> when omitted.
+   * Filter by scope. Defaults to `team` when omitted.
    *
    * @remarks
    */
@@ -55,15 +53,15 @@ export type ListConnectorInstancesRequest = {
    * Full-text search across instance name, type, and app group. The term
    *
    * @remarks
-   * is not echoed back in <code>pagination</code>.
+   * is not echoed back in `pagination`.
    */
   search?: string | undefined;
   /**
    * Filter by authentication status.
    *
    * @remarks
-   * <code>true</code> returns only authenticated instances;
-   * <code>false</code> returns only unauthenticated ones.
+   * `true` returns only authenticated instances;
+   * `false` returns only unauthenticated ones.
    * Omit to return all.
    */
   isAuthenticated?: boolean | undefined;
@@ -71,16 +69,16 @@ export type ListConnectorInstancesRequest = {
    * Filter by active status.
    *
    * @remarks
-   * <code>true</code> returns only active instances;
-   * <code>false</code> returns only inactive ones.
+   * `true` returns only active instances;
+   * `false` returns only inactive ones.
    * Omit to return all.
    */
   isActive?: boolean | undefined;
   /**
-   * Filter by exact connector type string (e.g. <code>Confluence</code>,
+   * Filter by exact connector type string (e.g. `Confluence`,
    *
    * @remarks
-   * <code>GoogleDrive</code>). Case-sensitive. An empty or blank value
+   * `GoogleDrive`). Case-sensitive. An empty or blank value
    * is refused with `400` (the value is trimmed before it is checked).
    */
   connectorType?: string | undefined;

@@ -5,14 +5,25 @@
 import * as z from "zod/v4-mini";
 
 /**
- * Optional body for single-record reindex. Only `depth` and `statusFilters` are read;
+ * Optional body for single-record reindex. Only `depth`, `statusFilters` and `force` are read;
  *
  * @remarks
- * any other field is dropped by the validator before the handler runs (there is no
- * `force` option: the handler always sends `force: false`). No body, an empty object
- * or an empty `statusFilters` list mean depth `0` and no status filter.
+ * any other field is dropped by the validator before the handler runs. Each default applies on its
+ * own: an omitted `depth` is `0`, an omitted `force` is `false`, and an empty `statusFilters` list
+ * (or an omitted one) turns status filtering off. `{"depth":2,"statusFilters":[],"force":true}` keeps
+ * depth 2, has no status filter and forces.
  */
 export type ReindexRecordRequestBody = {
+  /**
+   * `true` is a Force reindex: the record is parsed and indexed again from scratch, and no
+   *
+   * @remarks
+   * stored result (parse, OCR, image and table descriptions, classification, entities, embeddings)
+   * is reused from earlier runs, so every model call is paid for again. A retry of the same request can
+   * reuse the results that request already stored. Only the literal `true` forces; a plain reindex
+   * reuses what is stored.
+   */
+  force?: boolean | undefined;
   /**
    * Child traversal depth (`0` = record only; higher values include
    *
@@ -31,6 +42,7 @@ export type ReindexRecordRequestBody = {
 
 /** @internal */
 export type ReindexRecordRequestBody$Outbound = {
+  force: boolean;
   depth: number;
   statusFilters?: Array<string> | undefined;
 };
@@ -40,6 +52,7 @@ export const ReindexRecordRequestBody$outboundSchema: z.ZodMiniType<
   ReindexRecordRequestBody$Outbound,
   ReindexRecordRequestBody
 > = z.object({
+  force: z._default(z.boolean(), false),
   depth: z._default(z.int(), 0),
   statusFilters: z.optional(z.array(z.string())),
 });

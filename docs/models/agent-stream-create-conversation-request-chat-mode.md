@@ -1,8 +1,10 @@
 # AgentStreamCreateConversationRequestChatMode
 
-Execution mode. Scoped agent conversations support only `quick`.
-Required on the `/stream` route; optional on the non-streaming
-route.
+Execution mode. The server routes each turn: `quick`, `auto`,
+`react` and `deep` run on the durable agent harness when it is on
+for the organization; `planExecute` (old name `verification`) on
+the agent loop. Required on the `/stream` route; optional on the
+non-streaming route.
 
 
 ## Example Usage
@@ -10,11 +12,11 @@ route.
 ```typescript
 import { AgentStreamCreateConversationRequestChatMode } from "@pipeshub-ai/sdk/models";
 
-let value: AgentStreamCreateConversationRequestChatMode = "quick";
+let value: AgentStreamCreateConversationRequestChatMode = "auto";
 ```
 
 ## Values
 
 ```typescript
-"quick"
+"quick" | "auto" | "react" | "deep" | "planExecute" | "verification"
 ```

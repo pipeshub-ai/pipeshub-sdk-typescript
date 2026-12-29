@@ -31,18 +31,15 @@ import { Result } from "../types/fp.js";
  * Clear all search history
  *
  * @remarks
- * Permanently delete every persisted search row owned by, or shared
- * with, the authenticated user, along with the citation rows those
- * searches reference. The action cannot be undone. Searches other
- * users shared with the caller are deleted for their owners too, even
- * when the caller only has `read` access.
+ * Permanently delete every persisted search row the authenticated
+ * user owns, along with the citation rows those searches reference.
+ * The action cannot be undone. Searches other users shared with the
+ * caller are left alone.
  *
- * Scoped to the caller's org and limited to rows where
- * `isArchived: false`. The optional `shared`, `startDate` and
- * `endDate` query filters narrow what is deleted; `search` is
- * validated but has no effect. If nothing matches (including the case
- * where every row is already archived), the endpoint returns `404`
- * rather than a successful no-op.
+ * Scoped to the caller's org; archived searches are deleted too. The
+ * optional `shared`, `startDate` and `endDate` query filters narrow
+ * what is deleted; `search` is validated but has no effect. If nothing
+ * matches, the endpoint returns `404` rather than a successful no-op.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */

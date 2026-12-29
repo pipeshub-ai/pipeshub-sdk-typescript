@@ -52,12 +52,12 @@ import { Result } from "../types/fp.js";
  * full content when the search snippet or citation excerpt isn't
  * enough to answer the question.
  *
- * **Reading part of a long record, or a whole Slack thread:**
+ * **Reading part of a long record, or a whole Slack or email thread:**
  *
  * With no query parameters the record is returned up to 140,000
  * characters (a longer one is cut and marked `truncated`), which for a
- * pull request with its diffs or a long document is a large response. Pass any of `maxChars`, `startBlock`, `query`
- * or `mode` for a budgeted read instead: the response stays within
+ * pull request with its diffs or a long document is a large response. Pass any of `maxChars`, `startBlock`, `startRecord`,
+ * `query`, `mode` or `extract` for a budgeted read instead: the response stays within
  * `maxChars` and says how to continue (`nextStartBlock`, or
  * `nextStartRecord` for a thread). `query` makes a record too large for
  * the budget show its most relevant blocks first, with the skipped
@@ -66,7 +66,9 @@ import { Result } from "../types/fp.js";
  * see them. A Slack record in no single thread (several channel
  * messages in one record, or a message without replies) returns itself,
  * then the replies of each thread its messages started; the first page
- * opens with a bracketed note saying which.
+ * opens with a bracketed note saying which. For an email, `mode=thread`
+ * returns the emails of its thread that the caller may open, oldest
+ * first.
  *
  * **Permission scoping:**
  *
@@ -76,8 +78,11 @@ import { Result } from "../types/fp.js";
  * a `403`.
  *
  * **A connected app with a limit:** the rendered text names nothing
- * outside the limit beside the record. Its `External Parent ID` reads
- * `N/A` for a parent the limit leaves out, and a code file's `Path:`
+ * outside the limit beside the record. A parent the limit leaves out
+ * is not named: a budgeted read (any of `maxChars`, `startBlock`,
+ * `startRecord`, `query`, `mode` or `extract`) leaves its
+ * `External Parent ID` line out, and a read with none of them shows it
+ * as `N/A`. A code file's `Path:`
  * line is left out unless the limit covers the whole app. Linked
  * records, related tables, a deal's orgs and products, and live Jira
  * parent, epic, sub-task and linked-issue lines appear only for

@@ -23,6 +23,8 @@ let value: ListTrashResponseSchema = {
     limit: 143895,
     totalCount: 263523,
     totalPages: 759137,
+    totalCapped: false,
+    nextCursor: "<value>",
   },
 };
 ```

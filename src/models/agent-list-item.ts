@@ -74,6 +74,10 @@ export type AgentListItem = {
    */
   createdAtTimestamp: number;
   /**
+   * ID of the organization the agent belongs to.
+   */
+  orgId?: string | undefined;
+  /**
    * MongoDB user ID of the agent creator
    */
   createdBy: string;
@@ -267,6 +271,7 @@ export const AgentListItem$inboundSchema: z.ZodMiniType<
     _key: types.string(),
     _rev: types.optional(types.string()),
     createdAtTimestamp: types.number(),
+    orgId: types.optional(types.string()),
     createdBy: types.string(),
     description: z.optional(z.nullable(types.string())),
     instructions: z.optional(z.nullable(types.string())),

@@ -63,6 +63,27 @@ import { Result } from "../types/fp.js";
  *
  * **Request:** unknown query parameters are ignored.
  *
+ * **Caching and ranges.** A request without `If-None-Match` and without the header
+ * `X-Record-Content-Open: 1` is answered as it always was, whatever other headers it
+ * carries (a bare `Range` or `If-Range` is ignored and the whole file is sent). A request that carries
+ * `If-None-Match` or that header gets `Cache-Control: private, no-store`, and for a file
+ * stored in the platform's own storage an `ETag` that changes when the stored file changes
+ * (a converted PDF has a weak `ETag`). A client may send that value back in
+ * `If-None-Match`; if the file is unchanged and the caller may read it, the answer is `304`
+ * with no body. Every refusal is evaluated first, so a caller without access gets the
+ * refusal even with a valid `If-None-Match`, and a refusal never carries an `ETag`.
+ * Content from a connected source and artifact content carry no `ETag` and never answer
+ * `304`.
+ *
+ * The original bytes of a stored file can be read in parts, on a request that also carries
+ * `If-None-Match` or `X-Record-Content-Open: 1`: a request with one range,
+ * `Range: bytes=a-b` or `bytes=a-`, of at most 8 MiB is answered `206` with `Content-Range`,
+ * and `Accept-Ranges: bytes` says so. A range that starts at or after the end of the file is
+ * answered `416` with `Content-Range: bytes * /<length>`. Any other `Range` (a suffix, several
+ * ranges, a larger span, a malformed value) is ignored and the whole file is sent. A request
+ * with `If-Range` is answered with a range only while the value is the current strong
+ * `ETag`; otherwise the whole file is sent. A converted PDF is never answered in parts.
+ *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
 export function knowledgeBaseStreamRecordBuffer(
@@ -220,9 +241,9 @@ async function $do(
     ),
     M.jsonErr([400, 401], errors.ErrorResponse$inboundSchema),
     M.jsonErr(403, errors.Forbidden$inboundSchema),
-    M.jsonErr([404, 409], errors.StreamRecordErrorResponse$inboundSchema),
+    M.jsonErr([404, 409, 422], errors.StreamRecordErrorResponse$inboundSchema),
     M.jsonErr(500, errors.StreamRecordBufferInternalServerError$inboundSchema),
-    M.jsonErr(502, errors.StreamRecordErrorResponse$inboundSchema),
+    M.jsonErr([502, 503, 504], errors.StreamRecordErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

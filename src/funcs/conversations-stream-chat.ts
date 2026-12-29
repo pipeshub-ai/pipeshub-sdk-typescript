@@ -4,7 +4,7 @@
 
 import * as z from "zod/v4-mini";
 import { PipeshubCore } from "../core.js";
-import { encodeJSON } from "../lib/encodings.js";
+import { encodeJSON, encodeSimple } from "../lib/encodings.js";
 import { EventStream } from "../lib/event-streams.js";
 import { matchStatusCode } from "../lib/http.js";
 import * as M from "../lib/matchers.js";
@@ -25,6 +25,7 @@ import { PipeshubError } from "../models/errors/pipeshub-error.js";
 import { ResponseValidationError } from "../models/errors/response-validation-error.js";
 import { SDKValidationError } from "../models/errors/sdk-validation-error.js";
 import * as models from "../models/index.js";
+import * as operations from "../models/operations/index.js";
 import { APICall, APIPromise } from "../types/async.js";
 import { Result } from "../types/fp.js";
 
@@ -48,7 +49,8 @@ import { Result } from "../types/fp.js";
  * 3. AI-backend events stream through (token chunks, tool calls,
  *    status, etc.).
  * 4. On success a single root `RUN_FINISHED` event is emitted carrying
- *    the full persisted conversation in `result`.
+ *    the persisted conversation in `result`; the `frame` query
+ *    parameter says which of its rows.
  * 5. On failure a root `RUN_ERROR` event is emitted and the
  *    conversation is marked FAILED before the stream closes.
  *
@@ -67,11 +69,22 @@ import { Result } from "../types/fp.js";
  * invoke for this turn. Outside agent modes the `tools` field is
  * ignored.
  *
+ * **Routing (one request)**
+ *
+ * The server decides whether the durable agent harness or today's
+ * loop answers this turn, from the organization's rollout, the chat
+ * mode and the conversation's own record (a project's conversation
+ * stays on today's loop). Either way the answer streams on this
+ * response. On the durable harness, the first `conversation_created`
+ * frame also carries `runId`, and each frame an SSE `id`: a client
+ * whose connection drops follows the same run with
+ * `GET .../runs/{runId}/stream` and `Last-Event-ID`.
+ *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
 export function conversationsStreamChat(
   client: PipeshubCore,
-  request: models.ConversationStreamRequest,
+  request: operations.StreamChatRequest,
   options?: RequestOptions,
 ): APIPromise<
   Result<
@@ -96,7 +109,7 @@ export function conversationsStreamChat(
 
 async function $do(
   client: PipeshubCore,
-  request: models.ConversationStreamRequest,
+  request: operations.StreamChatRequest,
   options?: RequestOptions,
 ): Promise<
   [
@@ -117,20 +130,25 @@ async function $do(
 > {
   const parsed = safeParse(
     request,
-    (value) => z.parse(models.ConversationStreamRequest$outboundSchema, value),
+    (value) => z.parse(operations.StreamChatRequest$outboundSchema, value),
     "Input validation failed",
   );
   if (!parsed.ok) {
     return [parsed, { status: "invalid" }];
   }
   const payload = parsed.value;
-  const body = encodeJSON("body", payload, { explode: true });
+  const body = encodeJSON("body", payload.body, { explode: true });
 
   const path = pathToFunc("/conversations/stream")();
 
   const headers = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "text/event-stream",
+    "Idempotency-Key": encodeSimple(
+      "Idempotency-Key",
+      payload["Idempotency-Key"],
+      { explode: false, charEncoding: "none" },
+    ),
   }));
 
   const securityInput = await extractSecurity(client._options.security);
@@ -210,8 +228,11 @@ async function $do(
         }),
       ),
     ),
-    M.jsonErr([400, 401, 403, 404, 409], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr(
+      [400, 401, 403, 404, 409, 424],
+      errors.ErrorResponse$inboundSchema,
+    ),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

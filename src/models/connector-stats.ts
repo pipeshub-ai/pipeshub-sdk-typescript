@@ -66,6 +66,12 @@ export type ByRecordType = {
   entitiesStatus?: { [k: string]: number } | undefined;
 };
 
+export type ByReason = {
+  indexingStatus?: string | undefined;
+  reason?: string | null | undefined;
+  count?: number | undefined;
+};
+
 export type Data = {
   orgId: string;
   connectorId: string;
@@ -78,6 +84,15 @@ export type Data = {
    * The same counts per record type; empty before the first sync.
    */
   byRecordType: Array<ByRecordType>;
+  /**
+   * Why records are not searchable: counts per indexing status and the
+   *
+   * @remarks
+   * stored plain-language reason, largest first, at most twenty groups.
+   * Covers FAILED, AUTO_INDEX_OFF, FILE_TYPE_NOT_SUPPORTED, EMPTY,
+   * ENABLE_MULTIMODAL_MODELS, SKIPPED, PAUSED and PASSWORD_PROTECTED.
+   */
+  byReason?: Array<ByReason> | undefined;
 };
 
 /**
@@ -133,12 +148,31 @@ export function byRecordTypeFromJSON(
 }
 
 /** @internal */
+export const ByReason$inboundSchema: z.ZodMiniType<ByReason, unknown> = z
+  .object({
+    indexingStatus: types.optional(types.string()),
+    reason: z.optional(z.nullable(types.string())),
+    count: types.optional(types.number()),
+  });
+
+export function byReasonFromJSON(
+  jsonString: string,
+): SafeParseResult<ByReason, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) => ByReason$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'ByReason' from JSON`,
+  );
+}
+
+/** @internal */
 export const Data$inboundSchema: z.ZodMiniType<Data, unknown> = z.object({
   orgId: types.string(),
   connectorId: types.string(),
   origin: ConnectorStatsOrigin$inboundSchema,
   stats: z.lazy(() => Stats$inboundSchema),
   byRecordType: z.array(z.lazy(() => ByRecordType$inboundSchema)),
+  byReason: types.optional(z.array(z.lazy(() => ByReason$inboundSchema))),
 });
 
 export function dataFromJSON(

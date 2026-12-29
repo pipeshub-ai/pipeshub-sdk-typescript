@@ -5,7 +5,7 @@
 ```typescript
 import { MessagePartType } from "@pipeshub-ai/sdk/models";
 
-let value: MessagePartType = "sub_agent";
+let value: MessagePartType = "notice";
 
 // Open enum: unrecognized values are captured as Unrecognized<string>
 ```
@@ -13,5 +13,5 @@ let value: MessagePartType = "sub_agent";
 ## Values
 
 ```typescript
-"text" | "reasoning" | "tool_call" | "sub_agent" | Unrecognized<string>
+"text" | "reasoning" | "tool_call" | "sub_agent" | "user_input" | "notice" | Unrecognized<string>
 ```

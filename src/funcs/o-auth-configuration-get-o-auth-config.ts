@@ -31,9 +31,12 @@ import { Result } from "../types/fp.js";
  * Get OAuth configuration
  *
  * @remarks
- * Get a specific OAuth configuration by ID.<br><br>
+ * Get a specific OAuth configuration by ID.
+ *
  * An admin gets `config` with the stored credentials, client secret in clear text.
  * Any other caller gets the same object without `config`.
+ * The caller's own app answers with `personal: true` and without `config`, for admins too;
+ * someone else's own app answers `404`, as a missing one does.
  *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
@@ -178,7 +181,7 @@ async function $do(
   >(
     M.json(200, operations.GetOAuthConfigResponse$inboundSchema),
     M.jsonErr([400, 401, 403, 404], errors.ErrorResponse$inboundSchema),
-    M.jsonErr(500, errors.ErrorResponse$inboundSchema),
+    M.jsonErr([500, 503], errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

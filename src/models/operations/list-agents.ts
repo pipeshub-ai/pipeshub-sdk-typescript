@@ -32,9 +32,8 @@ export type ListAgentsRequest = {
    *
    * @remarks
    * Leading/trailing whitespace is trimmed; a blank value is refused with
-   * `VALIDATION_ERROR`, and so is a printf-style format specifier (`%s`,
-   * `%x`, ...). Markup (HTML tags, `javascript:`, event handlers) is
-   * refused with `HTTP_BAD_REQUEST` by the sanitizer every route runs.
+   * `VALIDATION_ERROR`. Any other text is taken as it is, `<b>` or `50 %x`
+   * included.
    */
   search?: string | undefined;
   /**

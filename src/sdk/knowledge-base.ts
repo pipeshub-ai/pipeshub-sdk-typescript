@@ -13,6 +13,7 @@ import { knowledgeBaseGetKnowledgeHubChildNodes } from "../funcs/knowledge-base-
 import { knowledgeBaseGetKnowledgeHubRootNodes } from "../funcs/knowledge-base-get-knowledge-hub-root-nodes.js";
 import { knowledgeBaseGetRecordById } from "../funcs/knowledge-base-get-record-by-id.js";
 import { knowledgeBaseGetUploadLimits } from "../funcs/knowledge-base-get-upload-limits.js";
+import { knowledgeBaseGetUploadReadiness } from "../funcs/knowledge-base-get-upload-readiness.js";
 import { knowledgeBaseListKnowledgeBases } from "../funcs/knowledge-base-list-knowledge-bases.js";
 import { knowledgeBaseListTrash } from "../funcs/knowledge-base-list-trash.js";
 import { knowledgeBaseMoveRecord } from "../funcs/knowledge-base-move-record.js";
@@ -90,6 +91,7 @@ export class KnowledgeBase extends ClientSDK {
    * **Overview:**
    *
    * Returns knowledge bases where the user has at least READER permission. Results include the user's role for each KB.
+   * A connected app with a knowledge limit gets only the knowledge bases its limit names whole, and the totals count only those.
    *
    * **Filtering:**
    *
@@ -209,6 +211,9 @@ export class KnowledgeBase extends ClientSDK {
    * **Warning:** This action is irreversible. Consider exporting data before deletion.
    *
    * **Request:** only the `kbId` path parameter is read; any query string or body is ignored.
+   *
+   * **Scope:** `kb:delete`. The default scope set of a new personal access token leaves it
+   * out; ask for it when creating the token.
    */
   async deleteKnowledgeBase(
     request: operations.DeleteKnowledgeBaseRequest,
@@ -242,6 +247,11 @@ export class KnowledgeBase extends ClientSDK {
    *
    * A record that does not exist, one the caller has no access to and one that is in the
    * trash all answer `404` with the same message, so a record's existence is not revealed.
+   *
+   * **Opening content.** A request that carries the header `X-Record-Content-Open: 1` is
+   * the first call of a content open. For a record from a connected source it also refuses
+   * what the content route would refuse: `404` when the connector no longer exists and
+   * `409` when it is disabled. Without the header the answer is unchanged.
    */
   async getRecordById(
     request: operations.GetRecordByIdRequest,
@@ -271,7 +281,9 @@ export class KnowledgeBase extends ClientSDK {
    *
    * **Renaming:**
    *
-   * Send `recordName` as a multipart field or in a JSON body. There is no length limit.
+   * Send `recordName` as a multipart field or in a JSON body, at most 255 characters. When the
+   * record is a folder, the name follows the rules of the folder routes: no `/` or `\`, not
+   * `.` or `..`, and not the name of another folder in the same place (`409`).
    * A request with no body, an empty JSON object or an empty `recordName` changes nothing
    * and still answers `200`. In a JSON body the name is trimmed first (so a blank name is
    * read as empty and changes nothing); in a multipart form it is not, and a blank name
@@ -280,9 +292,19 @@ export class KnowledgeBase extends ClientSDK {
    * **Updating file content:**
    *
    * Include a new file in a multipart request to replace the existing content. The file
-   * extension must match the original: a file with another extension is answered `500`,
-   * not `400`. When a file is sent, `recordName` is ignored and the record is named after
-   * the file (without its extension).
+   * extension must match the original: a file with another extension is answered `400`
+   * with storage's sentence. The record keeps the `recordName` sent with the file; without
+   * one it is named after the file (without its extension). When the name is taken or
+   * storage refuses the new file, the record and its file are left as they were. A file within this route's limit but over storage's own is
+   * answered `413` by storage after the handler runs, with storage's sentence.
+   *
+   * A file whose leading bytes do not match its own type, or the type the record is
+   * served as, is answered `400` before anything is stored. Only PNG, JPEG, GIF, WebP, PDF,
+   * DOC, XLS, PPT, DOCX, XLSX and PPTX are checked; other types, including macro-enabled
+   * and template Office files, are not. Office files are checked by their container header
+   * only (ZIP for DOCX, XLSX and PPTX; OLE for DOC, XLS and PPT), not by their format or
+   * contents. When the record's own type is one of the checked types, the new file is
+   * stored under that type instead of the MIME type the client sent.
    *
    * **Side effects:**
    *
@@ -330,7 +352,9 @@ export class KnowledgeBase extends ClientSDK {
    *
    * **Renaming:**
    *
-   * Send `recordName` as a multipart field or in a JSON body. There is no length limit.
+   * Send `recordName` as a multipart field or in a JSON body, at most 255 characters. When the
+   * record is a folder, the name follows the rules of the folder routes: no `/` or `\`, not
+   * `.` or `..`, and not the name of another folder in the same place (`409`).
    * A request with no body, an empty JSON object or an empty `recordName` changes nothing
    * and still answers `200`. In a JSON body the name is trimmed first (so a blank name is
    * read as empty and changes nothing); in a multipart form it is not, and a blank name
@@ -339,9 +363,19 @@ export class KnowledgeBase extends ClientSDK {
    * **Updating file content:**
    *
    * Include a new file in a multipart request to replace the existing content. The file
-   * extension must match the original: a file with another extension is answered `500`,
-   * not `400`. When a file is sent, `recordName` is ignored and the record is named after
-   * the file (without its extension).
+   * extension must match the original: a file with another extension is answered `400`
+   * with storage's sentence. The record keeps the `recordName` sent with the file; without
+   * one it is named after the file (without its extension). When the name is taken or
+   * storage refuses the new file, the record and its file are left as they were. A file within this route's limit but over storage's own is
+   * answered `413` by storage after the handler runs, with storage's sentence.
+   *
+   * A file whose leading bytes do not match its own type, or the type the record is
+   * served as, is answered `400` before anything is stored. Only PNG, JPEG, GIF, WebP, PDF,
+   * DOC, XLS, PPT, DOCX, XLSX and PPTX are checked; other types, including macro-enabled
+   * and template Office files, are not. Office files are checked by their container header
+   * only (ZIP for DOCX, XLSX and PPTX; OLE for DOC, XLS and PPT), not by their format or
+   * contents. When the record's own type is one of the checked types, the new file is
+   * stored under that type instead of the MIME type the client sent.
    *
    * **Side effects:**
    *
@@ -389,7 +423,9 @@ export class KnowledgeBase extends ClientSDK {
    *
    * **Renaming:**
    *
-   * Send `recordName` as a multipart field or in a JSON body. There is no length limit.
+   * Send `recordName` as a multipart field or in a JSON body, at most 255 characters. When the
+   * record is a folder, the name follows the rules of the folder routes: no `/` or `\`, not
+   * `.` or `..`, and not the name of another folder in the same place (`409`).
    * A request with no body, an empty JSON object or an empty `recordName` changes nothing
    * and still answers `200`. In a JSON body the name is trimmed first (so a blank name is
    * read as empty and changes nothing); in a multipart form it is not, and a blank name
@@ -398,9 +434,19 @@ export class KnowledgeBase extends ClientSDK {
    * **Updating file content:**
    *
    * Include a new file in a multipart request to replace the existing content. The file
-   * extension must match the original: a file with another extension is answered `500`,
-   * not `400`. When a file is sent, `recordName` is ignored and the record is named after
-   * the file (without its extension).
+   * extension must match the original: a file with another extension is answered `400`
+   * with storage's sentence. The record keeps the `recordName` sent with the file; without
+   * one it is named after the file (without its extension). When the name is taken or
+   * storage refuses the new file, the record and its file are left as they were. A file within this route's limit but over storage's own is
+   * answered `413` by storage after the handler runs, with storage's sentence.
+   *
+   * A file whose leading bytes do not match its own type, or the type the record is
+   * served as, is answered `400` before anything is stored. Only PNG, JPEG, GIF, WebP, PDF,
+   * DOC, XLS, PPT, DOCX, XLSX and PPTX are checked; other types, including macro-enabled
+   * and template Office files, are not. Office files are checked by their container header
+   * only (ZIP for DOCX, XLSX and PPTX; OLE for DOC, XLS and PPT), not by their format or
+   * contents. When the record's own type is one of the checked types, the new file is
+   * stored under that type instead of the MIME type the client sent.
    *
    * **Side effects:**
    *
@@ -449,15 +495,9 @@ export class KnowledgeBase extends ClientSDK {
    * - Associated storage file
    * - Indexed content and embeddings
    *
-   * **Trash:** With "Move Deleted Records to the Trash" on in Labs, the record
-   * goes to the trash instead: it disappears from search, chat and lists at once,
-   * its embeddings are removed, and the record and its file stay until the scheduled
-   * purge. The response then carries `softDeleted: true` and the `batchId`, and the
-   * record can be brought back with `POST /knowledgeBase/record/{recordId}/restore`.
-   * With the setting off, the delete is immediate and cannot be undone.
-   * A folder sent to the trash this way goes alone: the records inside it stay live and
-   * readable. `DELETE /knowledgeBase/{kbId}/folder/{folderId}` trashes a folder with its
-   * contents.
+   * The delete is immediate and cannot be undone; a collection has no trash.
+   * A folder deleted this way is deleted with everything inside it, as
+   * `DELETE /knowledgeBase/{kbId}/folder/{folderId}` deletes it.
    */
   async deleteRecord(
     request: operations.DeleteRecordRequest,
@@ -474,27 +514,12 @@ export class KnowledgeBase extends ClientSDK {
    * Restore a deleted record
    *
    * @remarks
-   * Bring a record back from the trash, together with everything deleted in the
-   * same action: a folder comes back with its contents, a file with its
-   * attachments, a multi-select delete with every item it removed.
+   * Deleting from a collection is permanent, so there is nothing to restore: this
+   * always answers `403`, whatever the record. Kept so existing clients get a clear
+   * answer; the `200` response below is no longer sent. A record from a connected app
+   * returns at the next sync once its source has it again.
    *
-   * Needs "Move Deleted Records to the Trash" on in Labs.
-   *
-   * **Required permission:** the role the delete needed. A single file needs
-   * OWNER, WRITER or FILEORGANIZER on its collection; a folder or several items
-   * need OWNER or WRITER.
-   *
-   * **Names:** an item whose name another item next to it now uses comes back
-   * as "name (restored)" (a file keeps its extension: "report (restored).pdf").
-   *
-   * **Search:** restored files are indexed again, so they return to search and
-   * chat once indexing finishes. `reindexPending` lists any that could not be
-   * queued; reindex those by hand. A file that is back but whose indexing never
-   * started is queued again when it is restored again, and the indexing service
-   * queues it on its own after about an hour.
-   *
-   * A record that is not in the trash answers 200 with nothing restored.
-   * The query string and any request body are ignored.
+   * @deprecated method: This will be removed in a future release, please migrate away from it as soon as possible.
    */
   async restoreRecord(
     request: operations.RestoreRecordRequest,
@@ -511,13 +536,12 @@ export class KnowledgeBase extends ClientSDK {
    * Restore several deleted records
    *
    * @remarks
-   * Restore up to 100 records from the trash. Each id is restored as
-   * `POST /knowledgeBase/record/{recordId}/restore` restores it, with everything
-   * deleted along with it; ids from one delete are restored once. Every id gets its
-   * own outcome in `results`, so one refusal does not hold the others back, and the
-   * answer is 200 whatever the outcomes: with the trash turned off in Labs every id is
-   * refused with `code: 403` inside a 200. An id listed twice is answered once. Body
+   * Deleting from a collection is permanent, so there is nothing to restore: every id
+   * in `recordIds` is refused with `code: 403` in `results`, inside a `200`. Kept so
+   * existing clients get a clear answer. An id listed twice is answered once. Body
    * fields other than `recordIds` are ignored.
+   *
+   * @deprecated method: This will be removed in a future release, please migrate away from it as soon as possible.
    */
   async restoreRecords(
     request: models.RestoreRecordsRequestBody,
@@ -534,33 +558,11 @@ export class KnowledgeBase extends ClientSDK {
    * List a collection's recently deleted items
    *
    * @remarks
-   * One page of what was deleted from a collection and can still be restored,
-   * newest first. Each item is what one delete removed, as a restore brings it back
-   * whole: a folder deleted with its contents is one item, and so is a multi-select
-   * delete (`rootCount` items selected, some named in `otherRootNames`). `itemCount`
-   * says how many records it holds, the folder included.
+   * Deleting from a collection is permanent, so a collection has no deleted items
+   * to list: this always answers `403`. Kept so existing clients get a clear answer;
+   * the `200` response below is no longer sent.
    *
-   * A folder deleted with `DELETE /knowledgeBase/{kbId}/folder/{folderId}` takes its
-   * contents along. A folder deleted with `DELETE /knowledgeBase/record/{recordId}`
-   * goes to the trash alone (`itemCount` 1): the records inside it stay live.
-   * Restore an item with `POST /knowledgeBase/record/{recordId}/restore`, using its `id`.
-   *
-   * Needs "Move Deleted Records to the Trash" on in Labs.
-   *
-   * **Who sees what:** the list holds what the caller may restore. OWNER and
-   * WRITER see every item; FILEORGANIZER sees single files only; other roles are
-   * refused. The workspace and user always come from the sign-in.
-   *
-   * **Removed for good:** the scheduled cleanup may remove an item from
-   * `removableAfterTimestamp` on (at least 14 days after it was deleted by
-   * default; it runs every 14 days, so an item stays 14 to 28 days). It is
-   * absent when the retention settings can't be read.
-   *
-   * An item whose folder is also in the trash (`parentInTrash`) can only be
-   * restored after that folder.
-   *
-   * **Request:** query parameters other than `page` and `limit` are ignored. A page past
-   * the last one is answered `200` with no items.
+   * @deprecated method: This will be removed in a future release, please migrate away from it as soon as possible.
    */
   async listTrash(
     request: operations.ListTrashRequest,
@@ -608,6 +610,27 @@ export class KnowledgeBase extends ClientSDK {
    * itself (`400`, `401`, scope `403`, malformed body `500`) use `ErrorResponse`.
    *
    * **Request:** unknown query parameters are ignored.
+   *
+   * **Caching and ranges.** A request without `If-None-Match` and without the header
+   * `X-Record-Content-Open: 1` is answered as it always was, whatever other headers it
+   * carries (a bare `Range` or `If-Range` is ignored and the whole file is sent). A request that carries
+   * `If-None-Match` or that header gets `Cache-Control: private, no-store`, and for a file
+   * stored in the platform's own storage an `ETag` that changes when the stored file changes
+   * (a converted PDF has a weak `ETag`). A client may send that value back in
+   * `If-None-Match`; if the file is unchanged and the caller may read it, the answer is `304`
+   * with no body. Every refusal is evaluated first, so a caller without access gets the
+   * refusal even with a valid `If-None-Match`, and a refusal never carries an `ETag`.
+   * Content from a connected source and artifact content carry no `ETag` and never answer
+   * `304`.
+   *
+   * The original bytes of a stored file can be read in parts, on a request that also carries
+   * `If-None-Match` or `X-Record-Content-Open: 1`: a request with one range,
+   * `Range: bytes=a-b` or `bytes=a-`, of at most 8 MiB is answered `206` with `Content-Range`,
+   * and `Accept-Ranges: bytes` says so. A range that starts at or after the end of the file is
+   * answered `416` with `Content-Range: bytes * /<length>`. Any other `Range` (a suffix, several
+   * ranges, a larger span, a malformed value) is ignored and the whole file is sent. A request
+   * with `If-Range` is answered with a range only while the value is the current strong
+   * `ETag`; otherwise the whole file is sent. A converted PDF is never answered in parts.
    */
   async streamRecordBuffer(
     request: operations.StreamRecordBufferRequest,
@@ -653,7 +676,7 @@ export class KnowledgeBase extends ClientSDK {
    * refused with `400`.
    *
    * **Access:** a caller with no role on the knowledge base gets `404`
-   * (`Knowledge base <kbId> not found`), a `READER` gets `403`.
+   * (`Knowledge base not found`), a `READER` gets `403`.
    *
    * **Response:** Returns `id` and `name` for the created folder.
    */
@@ -702,7 +725,7 @@ export class KnowledgeBase extends ClientSDK {
    * refused with `400`.
    *
    * **Access:** a caller with no role on the knowledge base gets `404`
-   * (`Knowledge base <kbId> not found`), a `READER` gets `403`.
+   * (`Knowledge base not found`), a `READER` gets `403`.
    *
    * **Response:** Returns `id` and `name` for the created folder.
    */
@@ -758,11 +781,7 @@ export class KnowledgeBase extends ClientSDK {
    *
    * **Cascade delete:**
    *
-   * All subfolders and records within are deleted for good, unless "Move Deleted Records
-   * to the Trash" (Labs flag `ENABLE_SOFT_DELETE`) is on: then they all go to the trash and
-   * can be brought back with `POST /knowledgeBase/record/{folderId}/restore`. The response
-   * is the same in both cases. Known gap: while in the trash, the folder is still listed
-   * in `folders` by `GET /knowledgeBase/{kbId}`, although its records answer `404`.
+   * All subfolders and records within are deleted for good; this cannot be undone.
    *
    * **Request:** `kbId` and `folderId` are only checked to be non-empty; any query string
    * or body is ignored.
@@ -803,6 +822,9 @@ export class KnowledgeBase extends ClientSDK {
    *
    * Use `files_metadata` to provide additional info like file paths and last modified timestamps.
    * A path with folders (`docs/2026/a.txt`) creates those folders, as a folder upload does.
+   * A path with a folder that is `.`, `..` or blank (`../a.txt`, `docs/ /a.txt`), or with an empty
+   * segment (`docs//a.txt`, `/a.txt`), creates nothing: every file in the request is reported as
+   * `file:failed`.
    *
    * **Rejected files**
    *
@@ -878,6 +900,34 @@ export class KnowledgeBase extends ClientSDK {
   }
 
   /**
+   * Check that files can be uploaded
+   *
+   * @remarks
+   * Ask whether an upload would be accepted, before any file is sent. It runs the same checks the
+   * upload routes run after the files arrive, so a client can show the setup card first and the
+   * person never waits on an upload that is then refused.
+   *
+   * **Query:** `kind` is `files` (default; a knowledge base upload: embedding model and file storage chosen,
+   * and a chat model when a named file is a spreadsheet or an image, or when no `name` is given, since the
+   * file may then be either) or `attachment` (a chat attachment: file storage chosen). `name` may repeat,
+   * one per file already chosen; it is read only for its extension.
+   *
+   * **Answer:** `200` with `ready: true` when the upload would pass. Otherwise `424` `SETUP_REQUIRED`
+   * naming everything that is missing at once. A setting that cannot be read counts as ready, as it
+   * does on the upload routes. Nothing is stored. Any signed-in member may ask.
+   */
+  async getUploadReadiness(
+    request?: operations.GetUploadReadinessRequest | undefined,
+    options?: RequestOptions,
+  ): Promise<models.UploadReadinessResponseSchema> {
+    return unwrapAsync(knowledgeBaseGetUploadReadiness(
+      this,
+      request,
+      options,
+    ));
+  }
+
+  /**
    * Reindex single record
    *
    * @remarks
@@ -898,10 +948,13 @@ export class KnowledgeBase extends ClientSDK {
    *
    * **Access:** any role on the record's knowledge base may reindex it, `READER` included.
    * For a connector record, read access to the record is enough. A record of a disabled
-   * connector is refused with `409`, a record in the trash with `400`.
+   * connector is refused with `409`, an uploaded file in the trash with `400`; both are told
+   * only to a caller who may open the record. Nobody can open a connector record in the trash,
+   * so it is answered like any record the caller has no access to.
    *
-   * **Request:** only `depth` and `statusFilters` are read; other body fields (`force`
-   * included) and any query parameter are ignored. The body is optional.
+   * **Request:** only `depth`, `statusFilters` and `force` are read; other body fields and any
+   * query parameter are ignored. The body is optional. `force: true` re-parses and re-indexes the
+   * record without reusing any stored result.
    */
   async reindexRecord(
     request: operations.ReindexRecordRequest,
@@ -934,7 +987,7 @@ export class KnowledgeBase extends ClientSDK {
    *
    * **Access:** the caller needs access to the record group (an organization-wide
    * connector gives it to every member; a personal one only to its owner); without it the
-   * answer is `403`. A record group of a disabled connector is refused with `409`.
+   * answer is the `404` of an unknown ID. A record group of a disabled connector is refused with `409`.
    *
    * **Request:** only `depth` and `statusFilters` are read; other body fields (`force`
    * included) and any query parameter are ignored. The body is optional.
@@ -1016,6 +1069,9 @@ export class KnowledgeBase extends ClientSDK {
    * - `counts` — adds a `counts` summary broken down by node type
    * - `breadcrumbs` — adds the breadcrumb trail (empty at root level)
    * - `permissions` — adds the caller's permission flags
+   * - `exactTotal` — counts every item, where `pagination.exactTotalAvailable`
+   *   says that is possible, instead of answering a quick count. If that takes too
+   *   long or a source is syncing, `pagination.totalCapped` is still `true`
    *
    * **A connected app with a limit**
    *
@@ -1048,9 +1104,9 @@ export class KnowledgeBase extends ClientSDK {
    *
    * **Request checking**
    *
-   * This route has no request validator of its own; the query is passed on and
-   * checked by the connector service. Query parameters not listed here are
-   * ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
+   * The query is passed on and checked by the connector service. `kbIds` is
+   * refused with `400`: send collection ids in `connectorIds`. Other query
+   * parameters not listed here are ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
    * (or `page` below 1 or `limit` outside 1-200, or either sent more than once) is answered
    * `422`; a refused filter value is answered `400`.
    *
@@ -1114,9 +1170,9 @@ export class KnowledgeBase extends ClientSDK {
    *
    * **Request checking**
    *
-   * This route has no request validator of its own; the path values and the query
-   * are checked by the connector service. Query parameters not listed here are
-   * ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
+   * The path values and the query are checked by the connector service. `kbIds`
+   * is refused with `400`: send collection ids in `connectorIds`. Other query
+   * parameters not listed here are ignored. A wrong type for `page`, `limit`, `onlyContainers` or `flattened`
    * (or `page` below 1 or `limit` outside 1-200) is answered `422`; other refusals,
    * `page` above 50 and an unusable `cursor` included, are `400`.
    *

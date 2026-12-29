@@ -10,12 +10,15 @@ import { SDKValidationError } from "./errors/sdk-validation-error.js";
 
 export type RateLimitErrorResponseError = {
   /**
-   * Error code.
+   * Always `HTTP_TOO_MANY_REQUESTS`.
    */
-  code?: string | undefined;
-  message?: string | undefined;
+  code: string;
   /**
-   * Suggested seconds to wait before retrying.
+   * Names the limit that was reached.
+   */
+  message: string;
+  /**
+   * Seconds to wait before retrying, the same value as the `Retry-After` header (which CORS does not expose to a browser on another origin); null when the limiter sent no header.
    */
   retryAfter?: number | null | undefined;
 };
@@ -25,8 +28,8 @@ export const RateLimitErrorResponseError$inboundSchema: z.ZodMiniType<
   RateLimitErrorResponseError,
   unknown
 > = z.object({
-  code: types.optional(types.string()),
-  message: types.optional(types.string()),
+  code: types.string(),
+  message: types.string(),
   retryAfter: z.optional(z.nullable(types.number())),
 });
 

@@ -5,11 +5,11 @@
 ```typescript
 import { AgentRegenerateRequestChatMode } from "@pipeshub-ai/sdk/models";
 
-let value: AgentRegenerateRequestChatMode = "quick";
+let value: AgentRegenerateRequestChatMode = "deep";
 ```
 
 ## Values
 
 ```typescript
-"quick"
+"quick" | "auto" | "react" | "deep" | "planExecute" | "verification"
 ```

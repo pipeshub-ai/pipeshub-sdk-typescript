@@ -86,11 +86,13 @@ export type GetArchivedConversationsRequest = {
    */
   sortOrder?: GetArchivedConversationsSortOrderEnum | undefined;
   /**
-   * Case-insensitive substring match against title and message content
+   * Case-insensitive substring match (max 1000 chars) against the title,
    *
    * @remarks
-   * (max 1000 chars). A value holding markup is refused by the
-   * controller with `400 HTTP_BAD_REQUEST`.
+   * and against message content only in the caller's own conversations:
+   * their own questions and answers, never tool output. A conversation
+   * shared with the caller matches by title alone. A value holding
+   * markup is refused by the controller with `400 HTTP_BAD_REQUEST`.
    */
   search?: string | undefined;
   /**
@@ -117,7 +119,10 @@ export type GetArchivedConversationsRequest = {
    */
   endDate?: Date | undefined;
   /**
-   * Restrict results to a single conversation by identifier
+   * Restrict results to a single conversation by identifier. With `search`, that
+   *
+   * @remarks
+   * conversation is listed when it matches.
    */
   conversationId?: string | undefined;
 };
@@ -241,6 +246,27 @@ export type GetArchivedConversationsAccessLevel = OpenEnum<
 >;
 
 /**
+ * Computed per request. The requester's role: `owner`; a `write`
+ *
+ * @remarks
+ * share is `collaborator`, a `read` share (or no share, such as a
+ * project member) is `viewer`.
+ */
+export const ConversationRole = {
+  Owner: "owner",
+  Collaborator: "collaborator",
+  Viewer: "viewer",
+} as const;
+/**
+ * Computed per request. The requester's role: `owner`; a `write`
+ *
+ * @remarks
+ * share is `collaborator`, a `read` share (or no share, such as a
+ * project member) is `viewer`.
+ */
+export type ConversationRole = OpenEnum<typeof ConversationRole>;
+
+/**
  * Only meaningful when `projectId` is set. `private` (default)
  *
  * @remarks
@@ -362,6 +388,10 @@ export type GetArchivedConversationsConversation = {
    */
   metadata?: { [k: string]: any } | undefined;
   /**
+   * The conversation's change counter; it goes up each time the conversation changes.
+   */
+  rev?: number | undefined;
+  /**
    * Unix timestamp of last activity
    */
   lastActivityAt?: number | undefined;
@@ -382,6 +412,14 @@ export type GetArchivedConversationsConversation = {
    */
   accessLevel?: GetArchivedConversationsAccessLevel | undefined;
   /**
+   * Computed per request. The requester's role: `owner`; a `write`
+   *
+   * @remarks
+   * share is `collaborator`, a `read` share (or no share, such as a
+   * project member) is `viewer`.
+   */
+  role?: ConversationRole | undefined;
+  /**
    * The project this conversation is linked to, if any. Set via
    *
    * @remarks
@@ -401,6 +439,14 @@ export type GetArchivedConversationsConversation = {
     | GetArchivedConversationsProjectVisibility
     | null
     | undefined;
+  /**
+   * The conversation runs on the durable agent harness (returned by
+   *
+   * @remarks
+   * the conversation detail reads). A client reads which harness the
+   * chat is on from this, not from its latest answer.
+   */
+  durable?: boolean | undefined;
   /**
    * Present on conversations the caller received via share. Identifies the
    *
@@ -882,6 +928,12 @@ export const GetArchivedConversationsAccessLevel$inboundSchema: z.ZodMiniType<
 > = openEnums.inboundSchema(GetArchivedConversationsAccessLevel);
 
 /** @internal */
+export const ConversationRole$inboundSchema: z.ZodMiniType<
+  ConversationRole,
+  unknown
+> = openEnums.inboundSchema(ConversationRole);
+
+/** @internal */
 export const GetArchivedConversationsProjectVisibility$inboundSchema:
   z.ZodMiniType<GetArchivedConversationsProjectVisibility, unknown> = openEnums
     .inboundSchema(GetArchivedConversationsProjectVisibility);
@@ -916,6 +968,7 @@ export const GetArchivedConversationsConversation$inboundSchema: z.ZodMiniType<
       GetArchivedConversationsConversationError$inboundSchema
     ))),
     metadata: types.optional(z.record(z.string(), z.any())),
+    rev: types.optional(types.number()),
     lastActivityAt: types.optional(types.number()),
     createdAt: types.optional(types.date()),
     updatedAt: types.optional(types.date()),
@@ -923,10 +976,12 @@ export const GetArchivedConversationsConversation$inboundSchema: z.ZodMiniType<
     accessLevel: types.optional(
       GetArchivedConversationsAccessLevel$inboundSchema,
     ),
+    role: types.optional(ConversationRole$inboundSchema),
     projectId: z.optional(z.nullable(types.string())),
     projectVisibility: z.optional(
       z.nullable(GetArchivedConversationsProjectVisibility$inboundSchema),
     ),
+    durable: types.optional(types.boolean()),
     sharedBy: types.optional(models.ConversationSharedBy$inboundSchema),
     agentKey: types.optional(types.string()),
     __v: types.optional(types.number()),

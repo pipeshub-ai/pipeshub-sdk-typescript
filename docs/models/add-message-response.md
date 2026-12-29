@@ -13,6 +13,16 @@ import { AddMessageResponse } from "@pipeshub-ai/sdk/models";
 let value: AddMessageResponse = {
   conversation: {
     title: "Q4 Financial Report Discussion",
+    messages: [
+      {
+        appliedFilters: {
+          createdAfter: "2025-03-31",
+          createdBefore: "2025-03-31",
+          modifiedAfter: "2025-03-31",
+          modifiedBefore: "2025-03-31",
+        },
+      },
+    ],
   },
   recordsUsed: 746807,
   meta: {

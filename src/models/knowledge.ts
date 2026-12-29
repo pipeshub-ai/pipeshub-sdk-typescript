@@ -5,14 +5,42 @@
 import * as z from "zod/v4-mini";
 import { remap as remap$ } from "../lib/primitives.js";
 import { safeParse } from "../lib/schemas.js";
+import * as openEnums from "../types/enums.js";
+import { OpenEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
 import { AgentFilters, AgentFilters$inboundSchema } from "./agent-filters.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
 
+/**
+ * The connector's access limit. When it refuses a viewer who is not an
+ *
+ * @remarks
+ * admin, `name` and `displayName` are the connector id and the saved
+ * node titles in `filters` and `filtersParsed` are left out.
+ */
+export const KnowledgeAccessLimit = {
+  Creator: "CREATOR",
+  Org: "ORG",
+} as const;
+/**
+ * The connector's access limit. When it refuses a viewer who is not an
+ *
+ * @remarks
+ * admin, `name` and `displayName` are the connector id and the saved
+ * node titles in `filters` and `filtersParsed` are left out.
+ */
+export type KnowledgeAccessLimit = OpenEnum<typeof KnowledgeAccessLimit>;
+
 export type KnowledgeNode = {
   id: string;
-  name: string;
+  /**
+   * Left out on GET when the source's access limit refuses a viewer who
+   *
+   * @remarks
+   * is not an admin. On update, the stored title is kept for such an editor.
+   */
+  name?: string | undefined;
   /**
    * `recordGroup`, `folder` or `record`.
    */
@@ -54,6 +82,14 @@ export type Knowledge = {
   type?: string | undefined;
   displayName?: string | undefined;
   /**
+   * The connector's access limit. When it refuses a viewer who is not an
+   *
+   * @remarks
+   * admin, `name` and `displayName` are the connector id and the saved
+   * node titles in `filters` and `filtersParsed` are left out.
+   */
+  accessLimit?: KnowledgeAccessLimit | null | undefined;
+  /**
    * Knowledge scope filter as stored on the graph edge. The Node `getAgent`
    *
    * @remarks
@@ -74,12 +110,18 @@ export type Knowledge = {
 };
 
 /** @internal */
+export const KnowledgeAccessLimit$inboundSchema: z.ZodMiniType<
+  KnowledgeAccessLimit,
+  unknown
+> = openEnums.inboundSchema(KnowledgeAccessLimit);
+
+/** @internal */
 export const KnowledgeNode$inboundSchema: z.ZodMiniType<
   KnowledgeNode,
   unknown
 > = z.object({
   id: types.string(),
-  name: types.string(),
+  name: types.optional(types.string()),
   nodeType: types.string(),
 });
 
@@ -122,6 +164,7 @@ export const Knowledge$inboundSchema: z.ZodMiniType<Knowledge, unknown> = z
       name: types.optional(types.string()),
       type: types.optional(types.string()),
       displayName: types.optional(types.string()),
+      accessLimit: z.optional(z.nullable(KnowledgeAccessLimit$inboundSchema)),
       filters: types.optional(AgentFilters$inboundSchema),
       filtersParsed: types.optional(z.lazy(() => FiltersParsed$inboundSchema)),
     }),

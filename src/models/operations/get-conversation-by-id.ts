@@ -13,7 +13,14 @@ import { SDKValidationError } from "../errors/sdk-validation-error.js";
 import * as models from "../index.js";
 
 /**
- * Field to sort messages by
+ * How the page's messages are ordered. `createdAt`, the default,
+ *
+ * @remarks
+ * keeps the order the messages are stored in, which is the order of
+ * the conversation. Their timestamps are not compared: in a private
+ * copy of a shared chat, the stand-in for another person's turn
+ * carries the time of the copy. `messageType` and `content` sort
+ * the page by that field.
  */
 export const GetConversationByIdSortByEnum = {
   CreatedAt: "createdAt",
@@ -21,21 +28,38 @@ export const GetConversationByIdSortByEnum = {
   Content: "content",
 } as const;
 /**
- * Field to sort messages by
+ * How the page's messages are ordered. `createdAt`, the default,
+ *
+ * @remarks
+ * keeps the order the messages are stored in, which is the order of
+ * the conversation. Their timestamps are not compared: in a private
+ * copy of a shared chat, the stand-in for another person's turn
+ * carries the time of the copy. `messageType` and `content` sort
+ * the page by that field.
  */
 export type GetConversationByIdSortByEnum = ClosedEnum<
   typeof GetConversationByIdSortByEnum
 >;
 
 /**
- * Sort direction
+ * Accepted, and returned in the response's `filters`, but it does not
+ *
+ * @remarks
+ * change the order of the page: `createdAt` keeps the stored order
+ * whichever direction is asked for, and `messageType` and `content`
+ * sort ascending.
  */
 export const GetConversationByIdSortOrderEnum = {
   Asc: "asc",
   Desc: "desc",
 } as const;
 /**
- * Sort direction
+ * Accepted, and returned in the response's `filters`, but it does not
+ *
+ * @remarks
+ * change the order of the page: `createdAt` keeps the stored order
+ * whichever direction is asked for, and `messageType` and `content`
+ * sort ascending.
  */
 export type GetConversationByIdSortOrderEnum = ClosedEnum<
   typeof GetConversationByIdSortOrderEnum
@@ -109,11 +133,23 @@ export type GetConversationByIdRequest = {
    */
   limit?: number | undefined;
   /**
-   * Field to sort messages by
+   * How the page's messages are ordered. `createdAt`, the default,
+   *
+   * @remarks
+   * keeps the order the messages are stored in, which is the order of
+   * the conversation. Their timestamps are not compared: in a private
+   * copy of a shared chat, the stand-in for another person's turn
+   * carries the time of the copy. `messageType` and `content` sort
+   * the page by that field.
    */
   sortBy?: GetConversationByIdSortByEnum | undefined;
   /**
-   * Sort direction
+   * Accepted, and returned in the response's `filters`, but it does not
+   *
+   * @remarks
+   * change the order of the page: `createdAt` keeps the stored order
+   * whichever direction is asked for, and `messageType` and `content`
+   * sort ascending.
    */
   sortOrder?: GetConversationByIdSortOrderEnum | undefined;
   /**
@@ -305,6 +341,52 @@ export type Metadata = {
   aiTransactionId?: string | undefined;
 };
 
+/**
+ * Set on an answer whose run was cut short (BUDGETEND) and answered from what it had gathered:
+ *
+ * @remarks
+ * the spending limit (`budget`), the turn limit (`turns`) or the working time (`time`) ran out,
+ * its steps repeated without progress (`stall`), a model provider stayed unavailable
+ * (`provider`), the coding engine ended on an error of its own (`engine_error`), or a model
+ * request was blocked because it looked like it carried a secret (`secret_blocked`). The web
+ * app and the Slack bot show a notice with the answer.
+ */
+export const TruncatedBy = {
+  Budget: "budget",
+  Turns: "turns",
+  Time: "time",
+  Stall: "stall",
+  Provider: "provider",
+  EngineError: "engine_error",
+  SecretBlocked: "secret_blocked",
+} as const;
+/**
+ * Set on an answer whose run was cut short (BUDGETEND) and answered from what it had gathered:
+ *
+ * @remarks
+ * the spending limit (`budget`), the turn limit (`turns`) or the working time (`time`) ran out,
+ * its steps repeated without progress (`stall`), a model provider stayed unavailable
+ * (`provider`), the coding engine ended on an error of its own (`engine_error`), or a model
+ * request was blocked because it looked like it carried a secret (`secret_blocked`). The web
+ * app and the Slack bot show a notice with the answer.
+ */
+export type TruncatedBy = OpenEnum<typeof TruncatedBy>;
+
+/**
+ * Present only on an answer produced by an extension instead of the model. It is not a search answer, so clients should not show confidence or sources for it.
+ *
+ * @remarks
+ */
+export const AnswerMatchType = {
+  CapabilityCard: "Capability Card",
+} as const;
+/**
+ * Present only on an answer produced by an extension instead of the model. It is not a search answer, so clients should not show confidence or sources for it.
+ *
+ * @remarks
+ */
+export type AnswerMatchType = ClosedEnum<typeof AnswerMatchType>;
+
 export type Message = {
   id?: string | undefined;
   messageType?: MessageMessageType | undefined;
@@ -333,11 +415,20 @@ export type Message = {
    */
   modelInfo?: models.ConversationModelInfo | undefined;
   /**
-   * Rich filter state selected by the user, used for display and persistence only.
+   * Rich filter state selected by the user, for display and persistence. Of a request only
    *
    * @remarks
+   * `narrowed` reaches a search, beside `noSources`.
    * This mirrors the active selection shown in the UI and is distinct from the
    * machine-readable `filters` field used for retrieval scoping.
+   * On a saved user message it is what the request sent as `appliedFilters`, with its `recordIds` among `records`. When the
+   * request sent none, it holds the ids the turn was narrowed to in `filters`, without
+   * names, and it is absent when the request sent no `filters` either (in an agent chat:
+   * the agent's own knowledge). A list the request left out stays absent (in an agent
+   * chat: the agent's own sources of that kind, unless the scope selects record groups,
+   * folders or records: then a left-out `apps` or `kb` is none of that kind, and the
+   * lists sent are kept); an empty list stays empty (none of that kind). Its nodes may hold only `id`; such a node is accepted back on a later
+   * request.
    */
   appliedFilters?: models.AppliedFilters | undefined;
   /**
@@ -359,9 +450,140 @@ export type Message = {
    * Ordered agent-activity transcript for this turn.
    */
   parts?: Array<models.MessagePart> | undefined;
+  /**
+   * Tools the agent has that the requester could not use on this turn
+   *
+   * @remarks
+   * (not set up, not signed in, or removed) and the answer needed: its
+   * run called their stubs. Absent when there were none.
+   */
+  unavailableTools?: Array<models.UnavailableTool> | undefined;
   metadata?: Metadata | undefined;
   createdAt?: Date | undefined;
   updatedAt?: Date | undefined;
+  /**
+   * The run that wrote this answer (UX5), so the activity panel finds
+   *
+   * @remarks
+   * the run after a reload; on a question, the run that answers it, so
+   * its asker can still stop it after a reload. Always a run of this
+   * conversation; absent on copied messages and, in a shared chat, on
+   * another person's messages.
+   */
+  runId?: string | undefined;
+  /**
+   * Present only on an `error` message: the machine code of why the answer failed. When the AI service refused with a code (an upper-case code such as `AI_MODE_AGENTS_OFF` or `AI_MODE_PLACEMENT_REFUSED`), the same request gets the same refusal, so clients should not offer to try again; `content` says what to do instead.
+   *
+   * @remarks
+   *
+   * A model call that failed has a lower-case code, among them:
+   * - `model_timeout` / `model_timeout_cpu`: the model did not start answering in time.
+   * - `answer_cut_off` / `answer_cut_off_cpu`: the model stopped mid-answer. `content` is the part it had written, not an error sentence; show it as cut off, never as a complete answer. The conversation's `failReason` holds a fixed sentence, never this text.
+   * - `model_busy` / `model_busy_cpu`: every slot of the local model stayed busy past the call's time limit.
+   * - `model_unreachable`: the connection to the model's server never opened.
+   * The `_cpu` forms are the same failures in the Private CPU mode, which is meant for evaluation; their wording points at a GPU deployment. Trying again can help with any of these.
+   */
+  errorCode?: string | undefined;
+  /**
+   * Set on an answer whose run was cut short (BUDGETEND) and answered from what it had gathered:
+   *
+   * @remarks
+   * the spending limit (`budget`), the turn limit (`turns`) or the working time (`time`) ran out,
+   * its steps repeated without progress (`stall`), a model provider stayed unavailable
+   * (`provider`), the coding engine ended on an error of its own (`engine_error`), or a model
+   * request was blocked because it looked like it carried a secret (`secret_blocked`). The web
+   * app and the Slack bot show a notice with the answer.
+   */
+  truncatedBy?: TruncatedBy | undefined;
+  /**
+   * On a question: the caller's own user id, when they asked it. Absent on
+   *
+   * @remarks
+   * another person's question.
+   */
+  authorUserId?: string | undefined;
+  /**
+   * On an answer, error or tool turn: the caller's own user id, when they
+   *
+   * @remarks
+   * asked for it. Absent on a turn another person asked for.
+   */
+  requestedBy?: string | undefined;
+  /**
+   * The `_id` of the question this turn answers.
+   */
+  inReplyTo?: string | undefined;
+  /**
+   * Opaque version of an answer's or error's stored text. It changes when
+   *
+   * @remarks
+   * the text does; compare it for equality only.
+   */
+  labelVer?: string | undefined;
+  /**
+   * Present on an assistant message whose answer is withheld from the reader,
+   *
+   * @remarks
+   * and on the `tool_call` rows of that answer's turn.
+   * An answer is shown only while its reader can read every record it used
+   * (citations, attachments, reference data, applied filters). If any one is
+   * out of reach, the whole answer is replaced: `content` carries a short
+   * notice, and citations, attachments, reference data, follow-up questions,
+   * reasoning, tools and parts are empty. The user's own question is kept.
+   * Ask the question again to get an answer built from what the reader can
+   * read now.
+   *
+   * A token limited to some knowledge is held closer: an answer it did not
+   * ask for with that same limit is judged by every record its run read,
+   * cited or not, and one that names no source is withheld.
+   */
+  answerHidden?: models.HiddenAnswer | undefined;
+  /**
+   * On another person's answer: true when its reasoning, tool steps or
+   *
+   * @remarks
+   * tool results were left out of this view. Only its asker sees them.
+   * Absent when there were none, and on the asker's own answers.
+   */
+  activityWithheld?: boolean | undefined;
+  /**
+   * Set on a conversation continued privately: this message stands for
+   *
+   * @remarks
+   * another participant's turn, whose content was not copied.
+   */
+  foreignTurn?: boolean | undefined;
+  /**
+   * Present only on an answer produced by an extension instead of the model. It is not a search answer, so clients should not show confidence or sources for it.
+   *
+   * @remarks
+   */
+  answerMatchType?: AnswerMatchType | undefined;
+  /**
+   * Set on a message a fork copied from another conversation (either
+   *
+   * @remarks
+   * fork route). Its saved steps (`parts`) are kept, but it names none
+   * of the original's runs: their timeline, follow-ups and activity are
+   * read only through the conversation they ran in.
+   */
+  copied?: boolean | undefined;
+  /**
+   * Who sent the turn, when it was not the conversation's owner: a
+   *
+   * @remarks
+   * collaborator's question, and the answer their run wrote. Absent on
+   * the owner's turns. The owner reads such an answer's citations and
+   * artifacts as checked against their own access.
+   */
+  senderId?: string | undefined;
+  /**
+   * How the run that wrote this answer ended. Set on an answer from a durable run; absent on
+   *
+   * @remarks
+   * older answers.
+   */
+  runOutcome?: models.RunOutcome | undefined;
 };
 
 export type MessageRange = {
@@ -401,9 +623,17 @@ export const AccessAccessLevel = {
 } as const;
 export type AccessAccessLevel = OpenEnum<typeof AccessAccessLevel>;
 
+export const GetConversationByIdRole = {
+  Owner: "owner",
+  Collaborator: "collaborator",
+  Viewer: "viewer",
+} as const;
+export type GetConversationByIdRole = OpenEnum<typeof GetConversationByIdRole>;
+
 export type Access = {
   isOwner?: boolean | undefined;
   accessLevel?: AccessAccessLevel | undefined;
+  role?: GetConversationByIdRole | undefined;
 };
 
 export type GetConversationByIdConversation = {
@@ -436,7 +666,39 @@ export type GetConversationByIdConversation = {
    */
   projectVisibility?: GetConversationByIdProjectVisibility | undefined;
   /**
-   * Page of messages, sliced by `pagination` and ordered by `sortingMessages`
+   * The conversation runs on the durable agent harness. A client reads
+   *
+   * @remarks
+   * which harness the chat is on from this, not from its latest answer.
+   */
+  durable?: boolean | undefined;
+  /**
+   * `true` on a temporary chat: it is in no list, and once it is a day old the
+   *
+   * @remarks
+   * server's clean-up deletes it, later if its files could not be deleted yet.
+   * Absent on any other conversation.
+   */
+  isTemporary?: boolean | undefined;
+  /**
+   * Where a forked conversation was copied from. Present only on a fork.
+   *
+   * @remarks
+   */
+  forkedFrom?: models.ConversationForkOrigin | undefined;
+  /**
+   * The caller's own forks of this conversation, oldest first. Absent when there are none.
+   */
+  forks?: Array<models.ConversationFork> | undefined;
+  /**
+   * ADR-SCH-02: the schedule whose firing made this conversation (a classic chat turn run as the schedule's owner). Absent on every other conversation.
+   */
+  origin?: models.ConversationScheduleOrigin | undefined;
+  /**
+   * Page of messages, sliced by `pagination`. In the order they are
+   *
+   * @remarks
+   * stored, unless `sortBy` names `messageType` or `content`.
    */
   messages?: Array<Message> | undefined;
   /**
@@ -459,6 +721,21 @@ export type GetConversationByIdConversation = {
    * conversation initiator (the only user who can share a chat).
    */
   sharedBy?: models.ConversationSharedBy | undefined;
+  /**
+   * Change counter of the conversation, read before its messages. It moves on
+   *
+   * @remarks
+   * every change to the conversation or its messages, so a later read showing a
+   * higher value means something changed since this response.
+   */
+  rev?: number | undefined;
+  /**
+   * The run still answering in this conversation, which the caller can follow; `null` when none
+   *
+   * @remarks
+   * is. Absent when the server does not run conversations as durable runs.
+   */
+  activeRunId?: string | null | undefined;
 };
 
 export type GetConversationByIdApplied = {
@@ -851,6 +1128,15 @@ export function metadataFromJSON(
 }
 
 /** @internal */
+export const TruncatedBy$inboundSchema: z.ZodMiniType<TruncatedBy, unknown> =
+  openEnums.inboundSchema(TruncatedBy);
+
+/** @internal */
+export const AnswerMatchType$inboundSchema: z.ZodMiniEnum<
+  typeof AnswerMatchType
+> = z.enum(AnswerMatchType);
+
+/** @internal */
 export const Message$inboundSchema: z.ZodMiniType<Message, unknown> = z.pipe(
   z.object({
     _id: types.optional(types.string()),
@@ -876,9 +1162,26 @@ export const Message$inboundSchema: z.ZodMiniType<Message, unknown> = z.pipe(
       z.array(models.MessageReasoningTurn$inboundSchema),
     ),
     parts: types.optional(z.array(models.MessagePart$inboundSchema)),
+    unavailableTools: types.optional(
+      z.array(models.UnavailableTool$inboundSchema),
+    ),
     metadata: types.optional(z.lazy(() => Metadata$inboundSchema)),
     createdAt: types.optional(types.date()),
     updatedAt: types.optional(types.date()),
+    runId: types.optional(types.string()),
+    errorCode: types.optional(types.string()),
+    truncatedBy: types.optional(TruncatedBy$inboundSchema),
+    authorUserId: types.optional(types.string()),
+    requestedBy: types.optional(types.string()),
+    inReplyTo: types.optional(types.string()),
+    labelVer: types.optional(types.string()),
+    answerHidden: types.optional(models.HiddenAnswer$inboundSchema),
+    activityWithheld: types.optional(types.boolean()),
+    foreignTurn: types.optional(types.boolean()),
+    answerMatchType: types.optional(AnswerMatchType$inboundSchema),
+    copied: types.optional(types.boolean()),
+    senderId: types.optional(types.string()),
+    runOutcome: types.optional(models.RunOutcome$inboundSchema),
   }),
   z.transform((v) => {
     return remap$(v, {
@@ -945,9 +1248,16 @@ export const AccessAccessLevel$inboundSchema: z.ZodMiniType<
 > = openEnums.inboundSchema(AccessAccessLevel);
 
 /** @internal */
+export const GetConversationByIdRole$inboundSchema: z.ZodMiniType<
+  GetConversationByIdRole,
+  unknown
+> = openEnums.inboundSchema(GetConversationByIdRole);
+
+/** @internal */
 export const Access$inboundSchema: z.ZodMiniType<Access, unknown> = z.object({
   isOwner: types.optional(types.boolean()),
   accessLevel: types.optional(AccessAccessLevel$inboundSchema),
+  role: types.optional(GetConversationByIdRole$inboundSchema),
 });
 
 export function accessFromJSON(
@@ -979,6 +1289,11 @@ export const GetConversationByIdConversation$inboundSchema: z.ZodMiniType<
   projectVisibility: types.optional(
     GetConversationByIdProjectVisibility$inboundSchema,
   ),
+  durable: types.optional(types.boolean()),
+  isTemporary: types.optional(types.boolean()),
+  forkedFrom: types.optional(models.ConversationForkOrigin$inboundSchema),
+  forks: types.optional(z.array(models.ConversationFork$inboundSchema)),
+  origin: types.optional(models.ConversationScheduleOrigin$inboundSchema),
   messages: types.optional(z.array(z.lazy(() => Message$inboundSchema))),
   modelInfo: types.optional(models.ConversationModelInfo$inboundSchema),
   pagination: types.optional(
@@ -986,6 +1301,8 @@ export const GetConversationByIdConversation$inboundSchema: z.ZodMiniType<
   ),
   access: types.optional(z.lazy(() => Access$inboundSchema)),
   sharedBy: types.optional(models.ConversationSharedBy$inboundSchema),
+  rev: types.optional(types.number()),
+  activeRunId: z.optional(z.nullable(types.string())),
 });
 
 export function getConversationByIdConversationFromJSON(

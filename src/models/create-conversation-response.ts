@@ -6,6 +6,10 @@ import * as z from "zod/v4-mini";
 import { safeParse } from "../lib/schemas.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
+import {
+  AccessNotices,
+  AccessNotices$inboundSchema,
+} from "./access-notices.js";
 import { Conversation, Conversation$inboundSchema } from "./conversation.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
 
@@ -25,6 +29,21 @@ export type CreateConversationResponseMeta = {
    * Total handler duration in milliseconds.
    */
   duration: number;
+  /**
+   * Present only when a source the caller can reach is syncing or updating permissions, or the check of what the
+   *
+   * @remarks
+   * caller may read could not be made, so results may be incomplete. Codes only; the client words them. A notice
+   * names only a connector the caller can already see, never a record, container or person.
+   */
+  accessNotices?: Array<AccessNotices> | undefined;
+  /**
+   * Present (`true`) only when a search behind the answer was answered from a
+   *
+   * @remarks
+   * partial search, so the answer may be based on incomplete results.
+   */
+  searchDegraded?: boolean | undefined;
 };
 
 /**
@@ -54,6 +73,8 @@ export const CreateConversationResponseMeta$inboundSchema: z.ZodMiniType<
   requestId: types.optional(types.string()),
   timestamp: types.date(),
   duration: types.number(),
+  accessNotices: types.optional(z.array(AccessNotices$inboundSchema)),
+  searchDegraded: types.optional(types.boolean()),
 });
 
 export function createConversationResponseMetaFromJSON(

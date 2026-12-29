@@ -54,6 +54,14 @@ import { Result } from "../types/fp.js";
  * conversation (even one owned by the same caller) is rejected with
  * `403`, same as a `runId` owned by a different user/org.
  *
+ * **Durable turns**
+ *
+ * When the durable agent harness took the turn, this route stops it
+ * too: `runId` may be the one the turn was sent with or the durable
+ * run's own (from `conversation_created`), and the answer is
+ * `{ cancelled: true }` once the cancel is recorded. Closing the
+ * stream does not stop a durable turn; this route does.
+ *
  * If set, this operation will use either {@link Security.bearerAuth} or {@link Security.oauth2} from the global security.
  */
 export function agentsCancelAgentConversationStream(

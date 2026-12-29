@@ -35,9 +35,12 @@ import { Result } from "../types/fp.js";
  *
  * **Overview:**
  *
- * Performs a case-insensitive substring match against conversation titles and message content
- * across both assistant (`Conversation`) and agent (`AgentConversation`) archived collections.
+ * Performs a case-insensitive substring match against conversation titles, and against message
+ * content only in the caller's own conversations (their own questions and answers, never tool
+ * output), across both assistant (`Conversation`) and agent (`AgentConversation`) archived
+ * collections. A conversation shared with the caller matches by title alone.
  * Results are merged server-side and sorted by `lastActivityAt` descending.
+ * On rows the caller does not own, `sharedWith` is left out.
  *
  * **Search parameter:**
  *

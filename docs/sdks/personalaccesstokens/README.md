@@ -13,8 +13,8 @@ the app.
 **Session only**
 - Every `/personal-access-tokens/*` route requires the user's interactive
   session JWT. OAuth access tokens and personal access tokens (`phpat_...`)
-  are rejected with `403`. `scopes` is capped at the instance's `MCP_SCOPES`,
-  not at the caller's own token, so a narrowly scoped token could otherwise
+  are rejected with `403`. `scopes` is capped by the caller's role, not by
+  the caller's own token, so a narrowly scoped token could otherwise
   mint itself a full-scope, non-expiring PAT.
 
 **How it's issued**
@@ -28,10 +28,21 @@ the app.
   It's shown exactly once, at creation.
 
 **Expiry and scopes**
-- `expiryDays`: `30` (default), `90`, `365`, or `never`.
-- Scopes default to the org's full configured `MCP_SCOPES` set if none
-  are requested; `GET /personal-access-tokens/scopes` lists what's
-  available.
+- `expiryDays`: `7`, `30` (default), `90`, or `365`.
+- A PAT may carry any scope an OAuth app registered by the same user
+  may carry (admin-only scopes for org admins only), except a scope from
+  the stock `MCP_SCOPES` list that the instance's `MCP_SCOPES` leaves out.
+- Scopes default to the instance's `MCP_SCOPES` set (cut to what the
+  caller may hold) if none are requested; `GET
+  /personal-access-tokens/scopes` lists what's available.
+
+**What a token can see**
+- `knowledgeLimit` on create limits the token to the sources, record
+  groups, folders and records it names; omit it for everything the
+  owner can see.
+- `PATCH /personal-access-tokens/{tokenId}` changes it later. The token
+  and its secret stay the same, and the new limit applies from the
+  token's next request.
 
 **Admin visibility**
 - Regular members only ever see and revoke their own tokens.
@@ -46,6 +57,7 @@ the app.
 * [listPersonalAccessTokens](#listpersonalaccesstokens) - List your own personal access tokens
 * [createPersonalAccessToken](#createpersonalaccesstoken) - Create a personal access token
 * [listPersonalAccessTokenScopes](#listpersonalaccesstokenscopes) - List scopes available for a new personal access token
+* [updatePersonalAccessTokenKnowledgeLimit](#updatepersonalaccesstokenknowledgelimit) - Change what one of your own personal access tokens can see
 * [revokePersonalAccessToken](#revokepersonalaccesstoken) - Revoke one of your own personal access tokens
 * [adminListPersonalAccessTokens](#adminlistpersonalaccesstokens) - Admin: list every active personal access token in the org
 * [adminRevokePersonalAccessToken](#adminrevokepersonalaccesstoken) - Admin: revoke any user's personal access token by id
@@ -60,6 +72,8 @@ and ignores any that are sent.
 
 Shares the same per-user rate limiter as `/oauth-clients/*`
 (default 1000 req/min, `MAX_OAUTH_CLIENT_REQUESTS_PER_MINUTE`).
+
+Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
 
 
 ### Example Usage
@@ -126,13 +140,12 @@ run();
 
 ### Errors
 
-| Error Type                                 | Status Code                                | Content Type                               |
-| ------------------------------------------ | ------------------------------------------ | ------------------------------------------ |
-| errors.ApplicationJsonErrorResponse        | 401                                        | application/json                           |
-| errors.ErrorResponse                       | 400, 403                                   | application/json                           |
-| errors.OAuthClientManagementRateLimitError | 429                                        | application/json                           |
-| errors.ErrorResponse                       | 500                                        | application/json                           |
-| errors.PipeshubDefaultError                | 4XX, 5XX                                   | \*/\*                                      |
+| Error Type                    | Status Code                   | Content Type                  |
+| ----------------------------- | ----------------------------- | ----------------------------- |
+| errors.ErrorResponse          | 400, 401, 403                 | application/json              |
+| errors.RateLimitErrorResponse | 429                           | application/json              |
+| errors.ErrorResponse          | 500                           | application/json              |
+| errors.PipeshubDefaultError   | 4XX, 5XX                      | \*/\*                         |
 
 ## createPersonalAccessToken
 
@@ -145,9 +158,11 @@ OAuth app (`clientId: pat-system:<orgId>`) shared by every PAT in
 that org — the same signing, hashing, and revocation machinery as
 `/oauth2/token`, reused rather than duplicated.
 
-`scopes` is validated against the org's configured `MCP_SCOPES`
-env var, not the full role-aware OAuth-app scope catalog — a
-non-admin can request any scope in that set.
+`scopes` is validated against the caller's role, as for an OAuth app
+the caller registers: a member may request any scope except the
+admin-only ones, an org admin any scope. A scope from the stock
+`MCP_SCOPES` list that the instance's `MCP_SCOPES` leaves out is
+refused, so an operator can still narrow PATs that way.
 
 **Session only.** The bearer token must be the user's interactive
 session JWT. OAuth access tokens and personal access tokens
@@ -178,7 +193,6 @@ async function run() {
       "kb:read",
       "semantic:write",
     ],
-    expiryDays: 30,
   });
 
   console.log(result);
@@ -210,7 +224,6 @@ async function run() {
       "kb:read",
       "semantic:write",
     ],
-    expiryDays: 30,
   });
   if (res.ok) {
     const { value: result } = res;
@@ -238,21 +251,25 @@ run();
 
 ### Errors
 
-| Error Type                                 | Status Code                                | Content Type                               |
-| ------------------------------------------ | ------------------------------------------ | ------------------------------------------ |
-| errors.ApplicationJsonErrorResponse        | 400, 401, 403                              | application/json                           |
-| errors.OAuthClientManagementRateLimitError | 429                                        | application/json                           |
-| errors.ErrorResponse                       | 500                                        | application/json                           |
-| errors.PipeshubDefaultError                | 4XX, 5XX                                   | \*/\*                                      |
+| Error Type                    | Status Code                   | Content Type                  |
+| ----------------------------- | ----------------------------- | ----------------------------- |
+| errors.ErrorResponse          | 400, 401, 403                 | application/json              |
+| errors.RateLimitErrorResponse | 429                           | application/json              |
+| errors.ErrorResponse          | 500                           | application/json              |
+| errors.PipeshubDefaultError   | 4XX, 5XX                      | \*/\*                         |
 
 ## listPersonalAccessTokenScopes
 
-Returns the org's configured `MCP_SCOPES` as a flat array of scope
-definitions, for populating the create-token scope picker. Unlike
-`GET /oauth-clients/scopes`, this is **not** grouped by category and
-**not** role-aware — every org member sees the same set, since PAT
-scope selection isn't gated by admin status. The handler reads no query
+Returns the scopes the caller may grant a new PAT as a flat array of
+scope definitions, for populating the create-token scope picker: what
+`GET /oauth-clients/scopes` offers the same caller (admin-only scopes
+for org admins only), less `offline_access` (a PAT gets no refresh
+token) and any stock `MCP_SCOPES` scope the instance's `MCP_SCOPES`
+leaves out.
+Unlike that route, it is **not** grouped by category. The handler reads no query
 parameters and ignores any that are sent.
+
+Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
 
 
 ### Example Usage
@@ -319,13 +336,123 @@ run();
 
 ### Errors
 
-| Error Type                                 | Status Code                                | Content Type                               |
-| ------------------------------------------ | ------------------------------------------ | ------------------------------------------ |
-| errors.ApplicationJsonErrorResponse        | 401                                        | application/json                           |
-| errors.ErrorResponse                       | 400, 403                                   | application/json                           |
-| errors.OAuthClientManagementRateLimitError | 429                                        | application/json                           |
-| errors.ErrorResponse                       | 500                                        | application/json                           |
-| errors.PipeshubDefaultError                | 4XX, 5XX                                   | \*/\*                                      |
+| Error Type                    | Status Code                   | Content Type                  |
+| ----------------------------- | ----------------------------- | ----------------------------- |
+| errors.ErrorResponse          | 400, 401, 403                 | application/json              |
+| errors.RateLimitErrorResponse | 429                           | application/json              |
+| errors.ErrorResponse          | 500                           | application/json              |
+| errors.PipeshubDefaultError   | 4XX, 5XX                      | \*/\*                         |
+
+## updatePersonalAccessTokenKnowledgeLimit
+
+Replaces the token's knowledge limit, scoped to
+`{tokenId, clientId, callerUserId}`: a caller can only change their own
+live (not revoked, not expired) token. The token and its secret stay
+the same, so nothing that uses it needs updating. The new limit applies
+from the token's next request, and never reaches more than the owner
+can see. Send `null` to let the token see everything its owner can.
+
+Session only, like every `/personal-access-tokens/*` route: a token can
+never change its own limit.
+
+
+### Example Usage
+
+<!-- UsageSnippet language="typescript" operationID="updatePersonalAccessTokenKnowledgeLimit" method="patch" path="/personal-access-tokens/{tokenId}" example="onlyPicked" -->
+```typescript
+import { Pipeshub } from "@pipeshub-ai/sdk";
+
+const pipeshub = new Pipeshub({
+  security: {
+    bearerAuth: "<YOUR_BEARER_TOKEN_HERE>",
+  },
+});
+
+async function run() {
+  const result = await pipeshub.personalAccessTokens.updatePersonalAccessTokenKnowledgeLimit({
+    tokenId: "<id>",
+    body: {
+      knowledgeLimit: {
+        apps: [
+          "3f1c2a4e-9b7d-4c1a-8e2f-5a6b7c8d9e0f",
+        ],
+        recordGroups: [],
+        records: [
+          "8a7b6c5d-4e3f-4a1b-9c8d-7e6f5a4b3c2d",
+        ],
+      },
+    },
+  });
+
+  console.log(result);
+}
+
+run();
+```
+
+### Standalone function
+
+The standalone function version of this method:
+
+```typescript
+import { PipeshubCore } from "@pipeshub-ai/sdk/core.js";
+import { personalAccessTokensUpdatePersonalAccessTokenKnowledgeLimit } from "@pipeshub-ai/sdk/funcs/personal-access-tokens-update-personal-access-token-knowledge-limit.js";
+
+// Use `PipeshubCore` for best tree-shaking performance.
+// You can create one instance of it to use across an application.
+const pipeshub = new PipeshubCore({
+  security: {
+    bearerAuth: "<YOUR_BEARER_TOKEN_HERE>",
+  },
+});
+
+async function run() {
+  const res = await personalAccessTokensUpdatePersonalAccessTokenKnowledgeLimit(pipeshub, {
+    tokenId: "<id>",
+    body: {
+      knowledgeLimit: {
+        apps: [
+          "3f1c2a4e-9b7d-4c1a-8e2f-5a6b7c8d9e0f",
+        ],
+        recordGroups: [],
+        records: [
+          "8a7b6c5d-4e3f-4a1b-9c8d-7e6f5a4b3c2d",
+        ],
+      },
+    },
+  });
+  if (res.ok) {
+    const { value: result } = res;
+    console.log(result);
+  } else {
+    console.log("personalAccessTokensUpdatePersonalAccessTokenKnowledgeLimit failed:", res.error);
+  }
+}
+
+run();
+```
+
+### Parameters
+
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.UpdatePersonalAccessTokenKnowledgeLimitRequest](../../models/operations/update-personal-access-token-knowledge-limit-request.md)                                   | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
+
+### Response
+
+**Promise\<[models.UpdatePatKnowledgeLimitResponse](../../models/update-pat-knowledge-limit-response.md)\>**
+
+### Errors
+
+| Error Type                    | Status Code                   | Content Type                  |
+| ----------------------------- | ----------------------------- | ----------------------------- |
+| errors.ErrorResponse          | 400, 401, 403, 404            | application/json              |
+| errors.RateLimitErrorResponse | 429                           | application/json              |
+| errors.ErrorResponse          | 500                           | application/json              |
+| errors.PipeshubDefaultError   | 4XX, 5XX                      | \*/\*                         |
 
 ## revokePersonalAccessToken
 
@@ -335,6 +462,8 @@ even though everyone in the org shares the same underlying
 `pat-system:<orgId>` client. Revocation takes effect immediately: the
 token's next verification attempt fails, including one already in
 flight.
+
+Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
 
 
 ### Example Usage
@@ -412,18 +541,18 @@ run();
 
 ### Errors
 
-| Error Type                                 | Status Code                                | Content Type                               |
-| ------------------------------------------ | ------------------------------------------ | ------------------------------------------ |
-| errors.ErrorResponse                       | 400, 403                                   | application/json                           |
-| errors.ApplicationJsonErrorResponse        | 401, 404                                   | application/json                           |
-| errors.OAuthClientManagementRateLimitError | 429                                        | application/json                           |
-| errors.ErrorResponse                       | 500                                        | application/json                           |
-| errors.PipeshubDefaultError                | 4XX, 5XX                                   | \*/\*                                      |
+| Error Type                    | Status Code                   | Content Type                  |
+| ----------------------------- | ----------------------------- | ----------------------------- |
+| errors.ErrorResponse          | 400, 401, 403, 404            | application/json              |
+| errors.RateLimitErrorResponse | 429                           | application/json              |
+| errors.ErrorResponse          | 500                           | application/json              |
+| errors.PipeshubDefaultError   | 4XX, 5XX                      | \*/\*                         |
 
 ## adminListPersonalAccessTokens
 
 Lists every active personal access token across every member of the
-org, paginated, with each token's owner attached (including owners
+org, and the unexpired ones that stopped working when their owner was
+removed (`isRevoked: true`), paginated, with each token's owner attached (including owners
 who've since been deleted from the org — see `ownerDeleted` on
 `AdminPatListItem`). For incident response: a departed employee or a
 compromised laptop, where only the token's own creator could
@@ -436,6 +565,8 @@ The admin check runs before the query is validated, so a non-admin gets
 `403` even for an invalid `page` or `limit`. Query parameters other than
 `page` and `limit` are ignored. A page past the end answers `200` with an
 empty `data` array.
+
+Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
 
 
 ### Example Usage
@@ -503,12 +634,12 @@ run();
 
 ### Errors
 
-| Error Type                                 | Status Code                                | Content Type                               |
-| ------------------------------------------ | ------------------------------------------ | ------------------------------------------ |
-| errors.ApplicationJsonErrorResponse        | 400, 401, 403                              | application/json                           |
-| errors.OAuthClientManagementRateLimitError | 429                                        | application/json                           |
-| errors.ErrorResponse                       | 500                                        | application/json                           |
-| errors.PipeshubDefaultError                | 4XX, 5XX                                   | \*/\*                                      |
+| Error Type                    | Status Code                   | Content Type                  |
+| ----------------------------- | ----------------------------- | ----------------------------- |
+| errors.ErrorResponse          | 400, 401, 403                 | application/json              |
+| errors.RateLimitErrorResponse | 429                           | application/json              |
+| errors.ErrorResponse          | 500                           | application/json              |
+| errors.PipeshubDefaultError   | 4XX, 5XX                      | \*/\*                         |
 
 ## adminRevokePersonalAccessToken
 
@@ -517,6 +648,11 @@ a specific owning user — the admin counterpart to
 `DELETE /personal-access-tokens/{tokenId}`. Requires org-admin
 privileges (`userAdminCheck`); a non-admin caller gets `403`
 (`ForbiddenError`), same as `GET /personal-access-tokens/admin`.
+
+A token that stopped working when its owner was removed (`isRevoked: true`
+in that list) leaves the list.
+
+Needs an interactive user session: an OAuth access token or a personal access token gets `403`.
 
 
 ### Example Usage
@@ -594,9 +730,9 @@ run();
 
 ### Errors
 
-| Error Type                                 | Status Code                                | Content Type                               |
-| ------------------------------------------ | ------------------------------------------ | ------------------------------------------ |
-| errors.ApplicationJsonErrorResponse        | 400, 401, 403, 404                         | application/json                           |
-| errors.OAuthClientManagementRateLimitError | 429                                        | application/json                           |
-| errors.ErrorResponse                       | 500                                        | application/json                           |
-| errors.PipeshubDefaultError                | 4XX, 5XX                                   | \*/\*                                      |
+| Error Type                    | Status Code                   | Content Type                  |
+| ----------------------------- | ----------------------------- | ----------------------------- |
+| errors.ErrorResponse          | 400, 401, 403, 404            | application/json              |
+| errors.RateLimitErrorResponse | 429                           | application/json              |
+| errors.ErrorResponse          | 500                           | application/json              |
+| errors.PipeshubDefaultError   | 4XX, 5XX                      | \*/\*                         |

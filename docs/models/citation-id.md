@@ -12,14 +12,14 @@ const value: models.PersistedSemanticSearchCitation = {
   chunkIndex: 887326,
   citationType: "<value>",
   metadata: {
+    sourceKind: "<value>",
     orgId: "<id>",
     mimeType: "<value>",
     recordId: "<id>",
-    recordName: "<value>",
     origin: "<value>",
   },
-  createdAt: new Date("2025-09-17T00:13:34.665Z"),
-  updatedAt: new Date("2024-04-23T22:05:30.121Z"),
+  createdAt: new Date("2026-04-29T06:06:31.993Z"),
+  updatedAt: new Date("2024-01-23T00:15:24.715Z"),
 };
 ```
 
@@ -28,7 +28,6 @@ const value: models.PersistedSemanticSearchCitation = {
 ```typescript
 const value: models.RedactedSource = {
   redacted: true,
-  reason: "no_access",
 };
 ```
 

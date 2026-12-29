@@ -1,5 +1,84 @@
 # Changelog
 
+## 3.0.0
+
+Built for PipesHub [v2.0.0](https://github.com/pipeshub-ai/pipeshub-ai/releases/tag/v2.0.0). Against another PipesHub release the SDK still works, but it logs one warning, and calls that release does not have fail.
+
+### What's new
+
+- **Exact search:** `semanticSearch.grepRecords` finds an exact string or a regular expression in your records and returns the matching lines.
+- **Entity search:** `semanticSearch.searchEntities` finds people, topics, projects and other entities by name or meaning. `semanticSearch.entityNeighbors` returns an entity's records and related entities. It does not take a person or an organization (`400`).
+- **Temporary chats:** pass `temporary` when you start a streamed chat, and delete it for good with `conversations.purgeTemporaryConversation`.
+- **Filters on chat:** limit an answer to records created or modified between two dates with `createdAfter`, `createdBefore`, `modifiedAfter` and `modifiedBefore`.
+- **Uploads:** `knowledgeBase.getUploadReadiness` says whether an upload would be accepted before you send any file.
+- **Connectors:** `connectorInstances.getConnectorDeletionStatus` reports how far a connector's removal has got.
+- **Personal access tokens:** `personalAccessTokens.updatePersonalAccessTokenKnowledgeLimit` changes what one of your own tokens can see.
+- **Paging:** `connector.navigateKnowledgeGraph` accepts a `cursor`, which pages past the limit on page numbers.
+
+### Fixes
+
+- **Request ids:** the id the SDK sends with each request no longer contains your user id. `requestId` on the error holds the id to quote when you report a failure.
+
+### Breaking changes and how to fix them
+
+#### Chat and agents need a token that belongs to a person
+
+A chat or agent call made with an app's own `client_credentials` token now gets a `403`. Use a [personal access token](https://docs.pipeshub.com/developer/personal-access-tokens), or an OAuth token a person signed in for. Search still works with it.
+
+#### Personal access tokens always expire
+
+`personalAccessTokens.createPersonalAccessToken` no longer accepts `"never"` for `expiryDays`. Use `7`, `30`, `90` or `365`. Tokens you already have keep their expiry.
+
+#### Connector credentials need a signed-in session
+
+These calls now answer `403` to a personal access token or an OAuth access token. Use the PipesHub app, or the access token you get by signing in with `userAccount.authenticate`.
+
+- `oAuthConfiguration.createOAuthConfig`, `oAuthConfiguration.updateOAuthConfig` and `oAuthConfiguration.deleteOAuthConfig`
+- `connectorConfiguration.updateConnectorAuthConfig`
+
+Three more calls still work with a token, but accept only these fields from it. Any other field, such as `baseUrl` or `oauthConfigId`, gets a `403`:
+
+- `connectorInstances.createConnectorInstance`: `connectorType`, `instanceName`, `scope`, `authType`, and in `config` only `sync`, `filters` and an empty `auth`
+- `connectorConfiguration.updateConnectorConfig`: `sync` and `filters`
+- `connectorRegistry.testConnectorConnection`: `connectorId`, `authType` and an empty `auth`, which tests the saved credentials
+
+The password calls in `userAccount` and the changes in `organizationAuthConfig` need a signed-in session too.
+
+#### Deleting from a collection is permanent
+
+A collection has no trash any more, even if your server had it turned on in Labs. Keep your own copy of anything you may need again.
+
+- `knowledgeBase.deleteRecord` and `knowledgeBase.deleteFolder` delete for good. `deleteRecord` no longer returns `softDeleted` and `batchId`.
+- `knowledgeBase.listTrash` and `knowledgeBase.restoreRecord` always answer `403`.
+- `knowledgeBase.restoreRecords` answers `200`, with `code: 403` for every id.
+
+#### Some errors have another status
+
+| Call | Before | Now |
+|---|---|---|
+| `userAccount.resetPassword` with a wrong current password | `401` | `400` |
+| `connector.getRecordContent` of a record that does not exist | `403` | `404` |
+| Archiving what is already archived, or unarchiving what is not (conversations, agent conversations, searches) | `400` | `409` |
+| `oAuthApps.suspendOAuthApp` on a suspended app, `oAuthApps.activateOAuthApp` on an active one | `400` | `409` |
+
+#### A chat that fails now raises an error
+
+`conversations.createConversation`, `conversations.addMessage`, `agents.createAgentConversation` and `agents.addAgentConversationMessage` used to return a normal result when the model failed partway. They now fail with that error's status, for example `429` for a rate limit. Handle the error instead of checking the answer for `"Error"`.
+
+#### Some fields can be empty, and some are gone
+
+- The name, type and connector of a source in a message's `appliedFilters`, and the record name in a citation's metadata, can be missing. Check them before you use them.
+- `openIDConnect.oauthUserInfo` no longer returns `picture`.
+
+#### Some arguments are stricter
+
+- `connector.navigateKnowledgeGraph` refuses a `page` above 50 with `400`. To read further, send the `pagination.nextCursor` of the last answer as `cursor`.
+- `agents.streamAgentConversation` and `agents.createAgentConversation` refuse a `projectId` with `403`: a chat with an agent can't be in a project. Start an assistant chat in the project instead.
+- A `runId` can be used once. The same one sent again within an hour gets a `409`.
+- `includeRetrievalContext` works only for an organization admin or a service account. For anyone else it is ignored.
+- `conversations.regenerateAnswer` accepts only `agent`, `internal_search` or `web_search` as `chatMode`.
+- When you create or configure a connector with filters, `sync` and `indexing` each need `values`.
+
 ## 1.7.0
 
 Compatible with PipesHub [v0.9.1](https://github.com/pipeshub-ai/pipeshub-ai/releases/tag/v0.9.1). This version is generated from the PipesHub v0.9.1 API spec. The changes for all three SDKs are also in the [PipesHub changelog](https://github.com/pipeshub-ai/pipeshub-ai/blob/main/changelog/0.9.0.md#sdks--170-typescript-python-go).

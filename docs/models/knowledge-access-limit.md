@@ -10,7 +10,7 @@ node titles in `filters` and `filtersParsed` are left out.
 ```typescript
 import { KnowledgeAccessLimit } from "@pipeshub-ai/sdk/models";
 
-let value: KnowledgeAccessLimit = "ORG";
+let value: KnowledgeAccessLimit = "NONE";
 
 // Open enum: unrecognized values are captured as Unrecognized<string>
 ```
@@ -18,5 +18,5 @@ let value: KnowledgeAccessLimit = "ORG";
 ## Values
 
 ```typescript
-"CREATOR" | "ORG" | Unrecognized<string>
+"CREATOR" | "ORG" | "NONE" | Unrecognized<string>
 ```

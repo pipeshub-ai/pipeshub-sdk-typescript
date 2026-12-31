@@ -31,18 +31,19 @@ import { SDKValidationError } from "./errors/sdk-validation-error.js";
  * Set when only some people may open the connector: CREATOR its creator,
  *
  * @remarks
- * ORG the members of its organization. A member is never listed a limited
+ * ORG the members of its organization, NONE nobody. A member is never listed a limited
  * connector its limit refuses; an admin sees every one with this field.
  */
 export const ConnectorInstanceAccessLimit = {
   Creator: "CREATOR",
   Org: "ORG",
+  None: "NONE",
 } as const;
 /**
  * Set when only some people may open the connector: CREATOR its creator,
  *
  * @remarks
- * ORG the members of its organization. A member is never listed a limited
+ * ORG the members of its organization, NONE nobody. A member is never listed a limited
  * connector its limit refuses; an admin sees every one with this field.
  */
 export type ConnectorInstanceAccessLimit = OpenEnum<
@@ -208,7 +209,7 @@ export type ConnectorInstance = {
    * Set when only some people may open the connector: CREATOR its creator,
    *
    * @remarks
-   * ORG the members of its organization. A member is never listed a limited
+   * ORG the members of its organization, NONE nobody. A member is never listed a limited
    * connector its limit refuses; an admin sees every one with this field.
    */
   accessLimit?: ConnectorInstanceAccessLimit | null | undefined;

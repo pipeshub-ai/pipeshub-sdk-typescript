@@ -40,6 +40,8 @@ import { Result } from "../types/fp.js";
  *
  * Creator-only, for org admins too: an admin can view, suspend, activate or delete another person's app, but changing it could redirect the codes of everyone who consents to it or mint tokens that act as its creator. An admin gets `404`, as a member does.
  *
+ * On an app acting as a service account (it allows `client_credentials` and names one), the creator must also be an organisation administrator (`403` otherwise).
+ *
  * If set, this operation will use {@link Security.bearerAuth} from the global security.
  */
 export function oAuthAppsRegenerateOAuthAppSecret(

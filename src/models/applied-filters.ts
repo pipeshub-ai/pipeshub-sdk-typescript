@@ -49,6 +49,7 @@ export const AppliedFiltersRole = {
   Lead: "lead",
   Mentioned: "mentioned",
   Involved: "involved",
+  Commenter: "commenter",
 } as const;
 export type AppliedFiltersRole = OpenEnum<typeof AppliedFiltersRole>;
 

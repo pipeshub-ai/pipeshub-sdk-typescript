@@ -18,6 +18,7 @@ export const PeopleFilterClauseRole = {
   Lead: "lead",
   Mentioned: "mentioned",
   Involved: "involved",
+  Commenter: "commenter",
 } as const;
 export type PeopleFilterClauseRole = ClosedEnum<typeof PeopleFilterClauseRole>;
 

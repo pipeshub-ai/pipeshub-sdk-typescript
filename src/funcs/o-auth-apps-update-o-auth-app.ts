@@ -48,6 +48,8 @@ import { Result } from "../types/fp.js";
  *
  * When modifying `allowedScopes`, the new set must remain a subset of the caller's role-aware scope list (same rule as `GET /oauth-clients/scopes`). The Zod refine on `updateAppSchema` only looks at the body: it refuses `allowedGrantTypes` containing `authorization_code` together with an empty `redirectUris` (`400 VALIDATION_ERROR`), but sending `authorization_code` without `redirectUris` is accepted even when the stored app has no redirect URI.
  *
+ * **An app acting as a service account** (it allows `client_credentials` and names one): adding a scope, grant type or redirect URI, or widening the knowledge limit, requires an organisation administrator (`403` otherwise). Renaming, describing and removing stay open to its creator.
+ *
  * This endpoint never rotates the client secret — use `POST /oauth-clients/{appId}/regenerate-secret` for that.
  *
  * If set, this operation will use {@link Security.bearerAuth} from the global security.

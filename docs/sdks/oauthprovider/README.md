@@ -196,7 +196,9 @@ const pipeshub = new Pipeshub();
 
 async function run() {
   await pipeshub.oAuthProvider.oauthRevoke({
-    token: "<value>",
+    token: "<token>",
+    clientId: "<your client ID>",
+    clientSecret: "<your client secret>",
   });
 
 
@@ -219,7 +221,9 @@ const pipeshub = new PipeshubCore();
 
 async function run() {
   const res = await oAuthProviderOauthRevoke(pipeshub, {
-    token: "<value>",
+    token: "<token>",
+    clientId: "<your client ID>",
+    clientSecret: "<your client secret>",
   });
   if (res.ok) {
     const { value: result } = res;
@@ -288,7 +292,9 @@ const pipeshub = new Pipeshub();
 
 async function run() {
   const result = await pipeshub.oAuthProvider.oauthIntrospect({
-    token: "<value>",
+    token: "<token>",
+    clientId: "<your client ID>",
+    clientSecret: "<your client secret>",
   });
 
   console.log(result);
@@ -311,7 +317,9 @@ const pipeshub = new PipeshubCore();
 
 async function run() {
   const res = await oAuthProviderOauthIntrospect(pipeshub, {
-    token: "<value>",
+    token: "<token>",
+    clientId: "<your client ID>",
+    clientSecret: "<your client secret>",
   });
   if (res.ok) {
     const { value: result } = res;
@@ -333,7 +341,9 @@ const pipeshub = new Pipeshub();
 
 async function run() {
   const result = await pipeshub.oAuthProvider.oauthIntrospect({
-    token: "<value>",
+    token: "<token>",
+    clientId: "<your client ID>",
+    clientSecret: "<your client secret>",
   });
 
   console.log(result);
@@ -356,7 +366,9 @@ const pipeshub = new PipeshubCore();
 
 async function run() {
   const res = await oAuthProviderOauthIntrospect(pipeshub, {
-    token: "<value>",
+    token: "<token>",
+    clientId: "<your client ID>",
+    clientSecret: "<your client secret>",
   });
   if (res.ok) {
     const { value: result } = res;

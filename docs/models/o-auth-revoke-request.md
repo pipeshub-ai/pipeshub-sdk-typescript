@@ -10,7 +10,9 @@ Revokes an access or refresh token.
 import { OAuthRevokeRequest } from "@pipeshub-ai/sdk/models";
 
 let value: OAuthRevokeRequest = {
-  token: "<value>",
+  token: "<token>",
+  clientId: "<your client ID>",
+  clientSecret: "<your client secret>",
 };
 ```
 

@@ -93,6 +93,10 @@ export type Model = {
    */
   defaultReasoningEffort?: DefaultReasoningEffort | undefined;
   /**
+   * The effort the admin typed for this model (`configuration.customReasoningEffort`), sent to the provider as written. It applies like `defaultReasoningEffort` and is returned in its place; never both.
+   */
+  customReasoningEffort?: string | undefined;
+  /**
    * Present when the admin declared the model local: it runs on a model server on this deployment's private network. On such a model the model thinks only when a reasoning effort was chosen (by the user, the agent or the model's own default), or by the Private AI mode's own default when none was: `gpu_large` defaults to `high`, `cpu` and `gpu_small` to off.
    */
   locality?: Locality | undefined;
@@ -178,6 +182,7 @@ export const Model$inboundSchema: z.ZodMiniType<Model, unknown> = z.object({
   isDefault: types.boolean(),
   modelFriendlyName: types.optional(types.string()),
   defaultReasoningEffort: types.optional(DefaultReasoningEffort$inboundSchema),
+  customReasoningEffort: types.optional(types.string()),
   locality: types.optional(Locality$inboundSchema),
 });
 

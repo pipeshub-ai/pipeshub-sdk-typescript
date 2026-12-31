@@ -10,7 +10,9 @@ Check if a token is active and get its metadata.
 import { OAuthIntrospectRequest } from "@pipeshub-ai/sdk/models";
 
 let value: OAuthIntrospectRequest = {
-  token: "<value>",
+  token: "<token>",
+  clientId: "<your client ID>",
+  clientSecret: "<your client secret>",
 };
 ```
 

@@ -22,6 +22,7 @@ import { SDKValidationError } from "./errors/sdk-validation-error.js";
 export const KnowledgeAccessLimit = {
   Creator: "CREATOR",
   Org: "ORG",
+  None: "NONE",
 } as const;
 /**
  * The connector's access limit. When it refuses a viewer who is not an

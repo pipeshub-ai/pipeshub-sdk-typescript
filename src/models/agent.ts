@@ -52,6 +52,10 @@ export type Model = {
    * The model's own reasoning effort, read from its stored configuration. It applies only when the chat request sets no `reasoningEffort` and the agent has no `defaultReasoningEffort`. Omitted when nothing valid is stored; `none` is a legacy value that runs as `low`.
    */
   defaultReasoningEffort?: ModelDefaultReasoningEffort | undefined;
+  /**
+   * The effort the admin typed for this model, sent to the provider as written. It applies like `defaultReasoningEffort` and is returned in its place; never both.
+   */
+  customReasoningEffort?: string | undefined;
 };
 
 export type ModelUnion = string | Model;
@@ -298,6 +302,7 @@ export const Model$inboundSchema: z.ZodMiniType<Model, unknown> = z.object({
   defaultReasoningEffort: types.optional(
     ModelDefaultReasoningEffort$inboundSchema,
   ),
+  customReasoningEffort: types.optional(types.string()),
 });
 
 export function modelFromJSON(

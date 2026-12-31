@@ -15,6 +15,7 @@ const value: string = "<value>";
 const value: models.Model = {
   modelType: "llm",
   defaultReasoningEffort: "low",
+  customReasoningEffort: "xhigh",
 };
 ```
 
